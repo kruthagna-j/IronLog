@@ -69,3 +69,32 @@
 9. Run full Android device QA and build the signed release APK.
 
 **Release rule:** Do not label IronLog complete or Hevy-equivalent based on screen presence. Require tested end-to-end workflows and verified data persistence.
+
+
+## Phase 2 implementation update
+
+Changes committed after the initial audit:
+
+- Guest/local mode now opens the app without a Firebase session. Local Room workout logging remains available; a sign-in action is retained for cloud/social features.
+- Cloud observation streams return empty values while signed out instead of subscribing to Firestore paths that require authentication.
+- Removed `fallbackToDestructiveMigration(dropAllTables = true)`. Future schema changes must ship with explicit migrations; this deliberately favors preserving existing workout data over silently wiping it.
+- Active workout set rows now expose inputs based on the exercise tracking type:
+  - Weight + reps: load and reps.
+  - Reps only / bodyweight: reps.
+  - Assisted bodyweight: assistance load and reps.
+  - Duration: seconds.
+  - Distance: meters.
+  - Weight + duration: load and seconds.
+  - Cardio: seconds and meters.
+- Workout volume and load PR calculations are now restricted to weighted-rep exercises; rep PRs are supported for rep-based tracking types.
+- App compile/target SDK changed from API 37 (not available in the CI SDK package index at build time) to stable API 36.
+
+### Validation status
+
+- [x] Source changes committed to `hevy-parity-phase1`.
+- [x] CI workflow now uses stable Android API 36 packages.
+- [ ] Gradle unit tests and debug APK build must complete successfully.
+- [ ] Install and verify on a physical Android device.
+- [ ] Test guest mode with network disabled, workout save/reopen, all tracking types, PRs and sign-in transition.
+
+**Caution:** Removing destructive fallback prevents automatic erasure but does not itself provide migrations for future schema changes. Any Room entity/schema update must include and test a matching migration before release.
