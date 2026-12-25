@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,7 +28,6 @@ import com.example.domain.TrackingType
 import com.example.ui.IronLogViewModel
 import com.example.ui.MainTab
 import com.example.ui.ModalRoute
-import com.example.ui.NotificationHelper
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.supersetColor
 import com.example.ui.theme.AmberWarm
@@ -41,7 +39,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     BackHandler { vm.popModal() }
-    val context = LocalContext.current
     val active by vm.activeWorkout.collectAsState()
     val exercises by vm.activeExercises.collectAsState()
     val allSets by vm.activeSets.collectAsState()
@@ -53,20 +50,11 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     var showFinishDialog by remember { mutableStateOf(false) }
     var showTitleEdit by remember { mutableStateOf(false) }
     var titleInput by remember { mutableStateOf("") }
-    var restNotifiedForEnd by remember { mutableStateOf(0L) }
 
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
             delay(1000L)
-        }
-    }
-
-    LaunchedEffect(livePr) {
-        if (livePr != null) {
-            if (prefs.restTimerAlerts) NotificationHelper.notifyPrAchieved(context, livePr!!.first, livePr!!.second)
-            delay(3500L)
-            vm.clearLivePrAlert()
         }
     }
 
@@ -86,16 +74,6 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
 
     // Rest timer alert check
     val restRemainingSec = if (w.restTimerEndMs > 0L) ((w.restTimerEndMs - nowMs) / 1000L).coerceAtLeast(0L) else 0L
-    LaunchedEffect(restRemainingSec, w.restTimerEndMs) {
-        if (w.restTimerEndMs > 0L && restRemainingSec == 0L && restNotifiedForEnd != w.restTimerEndMs) {
-            restNotifiedForEnd = w.restTimerEndMs
-            if (prefs.restTimerAlerts) {
-                NotificationHelper.notifyRestComplete(context, w.restTimerExerciseName.ifBlank { "next exercise" })
-            }
-            vm.clearRestTimer()
-        }
-    }
-
     val pausedLive = w.pausedAccumulatedMs + if (w.isPaused && w.lastPausedAtMs > 0L) (nowMs - w.lastPausedAtMs) else 0L
     val elapsedSec = ((nowMs - w.startedAtMs - pausedLive) / 1000L).coerceAtLeast(0L)
     val completedSets = remember(allSets) { allSets.filter { it.isCompleted } }
