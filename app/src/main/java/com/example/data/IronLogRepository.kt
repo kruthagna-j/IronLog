@@ -445,9 +445,19 @@ class IronLogRepository(
      * Checks live if a completed set beats existing PRs for that exercise.
      */
     suspend fun checkLivePr(exerciseId: String, weightKg: Double, reps: Int, trackingType: String): Boolean {
-        if (TrackingType.fromNameSafe(trackingType) != TrackingType.WEIGHT_AND_REPS) return false
-        if (weightKg <= 0.0 || reps <= 0) return false
+        val tracking = TrackingType.fromNameSafe(trackingType)
+        if (reps <= 0) return false
+        val supportsRepRecords = tracking == TrackingType.WEIGHT_AND_REPS ||
+            tracking == TrackingType.REPS_ONLY ||
+            tracking == TrackingType.BODYWEIGHT ||
+            tracking == TrackingType.ASSISTED_BODYWEIGHT
+        if (!supportsRepRecords) return false
+
         val existing = historyDao.getPrsForExercise(exerciseId)
+        val bestReps = existing.filter { it.recordType == RecordType.MAX_REPS.name }.maxOfOrNull { it.value } ?: 0.0
+        if (reps > bestReps) return true
+        if (tracking != TrackingType.WEIGHT_AND_REPS || weightKg <= 0.0) return false
+
         val bestWeight = existing.filter { it.recordType == RecordType.HEAVIEST_WEIGHT.name }.maxOfOrNull { it.value } ?: 0.0
         val best1rm = existing.filter { it.recordType == RecordType.ESTIMATED_1RM.name }.maxOfOrNull { it.value } ?: 0.0
         val e1rm = FitnessCalculators.estimateOneRepMax(weightKg, reps)
@@ -533,6 +543,7 @@ class IronLogRepository(
                     }
                     if (supportsRepRecords && s.reps > bestReps && s.reps > 0) {
                         bestReps = s.reps
+                        isSetPr = true
                         newPrs.add(
                             PersonalRecordEntity(
                                 id = "pr_${UUID.randomUUID().toString().take(10)}",
