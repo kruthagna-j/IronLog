@@ -739,7 +739,10 @@ class IronLogRepository(
                         reps = ws.reps,
                         durationSeconds = ws.durationSeconds,
                         distanceMeters = ws.distanceMeters,
-                        isCompleted = false
+                        rpe = ws.rpe,
+                        rir = ws.rir,
+                        isCompleted = false,
+                        notes = ws.notes
                     )
                 }
             )
