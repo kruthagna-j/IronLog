@@ -99,6 +99,12 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     val pausedLive = w.pausedAccumulatedMs + if (w.isPaused && w.lastPausedAtMs > 0L) (nowMs - w.lastPausedAtMs) else 0L
     val elapsedSec = ((nowMs - w.startedAtMs - pausedLive) / 1000L).coerceAtLeast(0L)
     val completedSets = remember(allSets) { allSets.filter { it.isCompleted } }
+    val supersetGroups = remember(exercises) { exercises.mapNotNull { it.supersetGroupId }.distinct().sorted() }
+    val nextSupersetGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("SS$index" in supersetGroups) index++
+        "SS$index"
+    }
     val totalVolumeKg = remember(completedSets) {
         completedSets.filter { it.setType != "WARMUP" }.sumOf { it.weightKg * it.reps }
     }
@@ -249,6 +255,8 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                         ActiveExerciseCard(
                             exercise = ex,
                             sets = exSets,
+                            availableSupersetGroups = supersetGroups,
+                            newSupersetGroupId = nextSupersetGroupId,
                             unitLabel = prefs.weightUnit.label,
                             toDisplayWeight = { prefs.weightUnit.fromKg(it) },
                             fromDisplayWeight = { prefs.weightUnit.toKg(it) },
@@ -354,6 +362,8 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
 private fun ActiveExerciseCard(
     exercise: ActiveExerciseEntity,
     sets: List<ActiveSetEntity>,
+    availableSupersetGroups: List<String>,
+    newSupersetGroupId: String,
     unitLabel: String,
     toDisplayWeight: (Double) -> Double,
     fromDisplayWeight: (Double) -> Double,
@@ -406,9 +416,19 @@ private fun ActiveExerciseCard(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (canMoveUp) DropdownMenuItem(text = { Text("Move Up") }, onClick = { menuOpen = false; onMoveUp() })
                             if (canMoveDown) DropdownMenuItem(text = { Text("Move Down") }, onClick = { menuOpen = false; onMoveDown() })
-                            DropdownMenuItem(text = { Text("Superset S1") }, onClick = { menuOpen = false; onUpdateSuperset("S1") })
-                            DropdownMenuItem(text = { Text("Superset S2") }, onClick = { menuOpen = false; onUpdateSuperset("S2") })
-                            DropdownMenuItem(text = { Text("Clear Superset") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
+                            DropdownMenuItem(
+                                text = { Text("Start new superset ($newSupersetGroupId)") },
+                                onClick = { menuOpen = false; onUpdateSuperset(newSupersetGroupId) }
+                            )
+                            availableSupersetGroups.filter { it != exercise.supersetGroupId }.forEach { groupId ->
+                                DropdownMenuItem(
+                                    text = { Text("Join superset $groupId") },
+                                    onClick = { menuOpen = false; onUpdateSuperset(groupId) }
+                                )
+                            }
+                            if (exercise.supersetGroupId != null) {
+                                DropdownMenuItem(text = { Text("Remove from ${exercise.supersetGroupId}") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
+                            }
                             DropdownMenuItem(text = { Text("Rest: 60s") }, onClick = { menuOpen = false; onUpdateRest(60) })
                             DropdownMenuItem(text = { Text("Rest: 120s") }, onClick = { menuOpen = false; onUpdateRest(120) })
                             DropdownMenuItem(text = { Text("Remove Exercise", color = MaterialTheme.colorScheme.error) }, onClick = { menuOpen = false; onDeleteExercise() })
