@@ -502,7 +502,7 @@ class IronLogViewModel(
             val nowDone = !set.isCompleted
             var isPr = false
             if (nowDone && set.setType != "WARMUP" && set.weightKg > 0.0 && set.reps > 0) {
-                isPr = repo.checkLivePr(exercise.exerciseId, set.weightKg, set.reps)
+                isPr = repo.checkLivePr(exercise.exerciseId, set.weightKg, set.reps, exercise.trackingType)
                 if (isPr) {
                     val label = "${FitnessCalculators.formatWeight(set.weightKg, prefs.value.weightUnit)} × ${set.reps}"
                     _livePrAlert.value = exercise.exerciseName to label
