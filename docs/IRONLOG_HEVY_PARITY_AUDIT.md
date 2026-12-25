@@ -98,3 +98,19 @@ Changes committed after the initial audit:
 - [ ] Test guest mode with network disabled, workout save/reopen, all tracking types, PRs and sign-in transition.
 
 **Caution:** Removing destructive fallback prevents automatic erasure but does not itself provide migrations for future schema changes. Any Room entity/schema update must include and test a matching migration before release.
+
+## Phase 3 implementation update
+
+- Active workouts now support dynamically created superset groups and joining any existing group instead of only fixed S1/S2 choices.
+- Routine editing now supports dynamically created and reused superset groups instead of fixed S1/S2/S3 chips.
+- Active workout volume display now counts only completed non-warmup sets from weighted-rep exercises; bodyweight, assisted, distance and duration tracking no longer inflate load-volume totals.
+- Rest-completion and PR notifications are now owned by the app root so the active screen and root do not both send the same alert. The root clears the rest timer after handling completion, including when the workout is minimized.
+- Google Sign-In now resolves the optional web-client resource dynamically. Builds without a local `google-services.json` can compile the offline/local workout app; Google sign-in still requires the actual OAuth resource at runtime.
+
+### Phase 3 validation status
+
+- [x] Changes committed to `hevy-parity-phase1`.
+- [ ] Re-run unit tests and build after the Google OAuth resource compile fix.
+- [ ] Verify dynamic superset creation/joining in both routine editor and active workout on device.
+- [ ] Verify exactly one rest notification and one PR notification per event.
+- [ ] Verify volume totals for weighted, bodyweight, assisted, cardio and duration exercises.
