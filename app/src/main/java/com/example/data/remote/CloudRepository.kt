@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -26,8 +27,9 @@ class CloudRepository(
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
 
     // --- User Profile ---
-    fun observeUserProfile(userId: String): Flow<UserProfileDto?> =
-        db.collection("users").document(userId)
+    fun observeUserProfile(userId: String): Flow<UserProfileDto?> {
+        if (auth.currentUser?.uid != userId) return flowOf(null)
+        return db.collection("users").document(userId)
             .snapshots()
             .map { snap -> snap.toObject(UserProfileDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
             .catch { error ->
@@ -38,6 +40,7 @@ class CloudRepository(
                 }
                 throw error
             }
+    }
 
     suspend fun ensureUserProfile(
         displayName: String,
@@ -161,7 +164,9 @@ class CloudRepository(
     }
 
     // --- Social Feed (Strictly Query-Aligned with Security Rules) ---
-    fun observePublicFeed(): Flow<List<SocialPostDto>> = flow {
+    fun observePublicFeed(): Flow<List<SocialPostDto>> {
+        if (auth.currentUser == null) return flowOf(emptyList())
+        return flow {
         requireUserId()
         emitAll(
             db.collection("social_posts")
@@ -178,9 +183,12 @@ class CloudRepository(
                     throw error
                 }
         )
+        }
     }
 
-    fun observePublicProfiles(): Flow<List<PublicProfileDto>> = flow {
+    fun observePublicProfiles(): Flow<List<PublicProfileDto>> {
+        if (auth.currentUser == null) return flowOf(emptyList())
+        return flow {
         requireUserId()
         emitAll(
             db.collection("public_profiles")
@@ -197,10 +205,12 @@ class CloudRepository(
                     throw error
                 }
         )
+        }
     }
 
-    fun observeFollowing(userId: String): Flow<List<FollowEdgeDto>> =
-        db.collection("users").document(userId).collection("following")
+    fun observeFollowing(userId: String): Flow<List<FollowEdgeDto>> {
+        if (auth.currentUser?.uid != userId) return flowOf(emptyList())
+        return db.collection("users").document(userId).collection("following")
             .snapshots()
             .map { snap ->
                 snap.toObjects(FollowEdgeDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -213,6 +223,7 @@ class CloudRepository(
                 }
                 throw error
             }
+    }
 
     suspend fun toggleFollow(target: PublicProfileDto, currentlyFollowing: Boolean): Result<Unit> {
         var path = "users"
@@ -339,8 +350,9 @@ class CloudRepository(
         }
     }
 
-    fun observeComments(postId: String): Flow<List<PostCommentDto>> =
-        db.collection("social_posts").document(postId).collection("comments")
+    fun observeComments(postId: String): Flow<List<PostCommentDto>> {
+        if (auth.currentUser == null) return flowOf(emptyList())
+        return db.collection("social_posts").document(postId).collection("comments")
             .snapshots()
             .map { snap ->
                 snap.toObjects(PostCommentDto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -352,6 +364,7 @@ class CloudRepository(
                 handleFirestoreError(fsErr ?: error, OperationType.LIST, "social_posts/$postId/comments")
                 throw error
             }
+    }
 
     suspend fun addComment(
         postId: String,
