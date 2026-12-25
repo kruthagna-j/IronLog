@@ -501,10 +501,14 @@ class IronLogViewModel(
         viewModelScope.launch {
             val nowDone = !set.isCompleted
             var isPr = false
-            if (nowDone && set.setType != "WARMUP" && set.weightKg > 0.0 && set.reps > 0) {
+            if (nowDone && set.setType != "WARMUP" && set.reps > 0) {
                 isPr = repo.checkLivePr(exercise.exerciseId, set.weightKg, set.reps, exercise.trackingType)
                 if (isPr) {
-                    val label = "${FitnessCalculators.formatWeight(set.weightKg, prefs.value.weightUnit)} × ${set.reps}"
+                    val label = if (TrackingType.fromNameSafe(exercise.trackingType) == TrackingType.WEIGHT_AND_REPS) {
+                        "${FitnessCalculators.formatWeight(set.weightKg, prefs.value.weightUnit)} × ${set.reps}"
+                    } else {
+                        "${set.reps} reps"
+                    }
                     _livePrAlert.value = exercise.exerciseName to label
                 }
             }
