@@ -134,6 +134,26 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                                     color = if (s.isPr) EmeraldPr else MaterialTheme.colorScheme.onSurface
                                 )
                             }
+                            val effortDetails = buildList {
+                                s.rpe?.let { add("RPE ${String.format(Locale.US, "%.1f", it)}") }
+                                s.rir?.let { add("$it RIR") }
+                            }.joinToString(" • ")
+                            if (effortDetails.isNotBlank()) {
+                                Text(
+                                    effortDetails,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp, bottom = 2.dp)
+                                )
+                            }
+                            if (s.notes.isNotBlank()) {
+                                Text(
+                                    s.notes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
