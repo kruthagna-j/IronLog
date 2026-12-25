@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and training preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User full display name" },
+        "username": { "type": "string", "description": "Handle for social discovery" },
+        "bio": { "type": "string", "description": "Optional short bio" },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL" },
+        "profileVisibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "workoutVisibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "weightUnit": { "type": "string", "enum": ["KG", "LB"] },
+        "distanceUnit": { "type": "string", "enum": ["KM", "MI"] },
+        "barbellWeightKg": { "type": "number", "description": "Default barbell weight in kg" },
+        "defaultRestSeconds": { "type": "integer", "description": "Default rest timer seconds" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "DARK", "LIGHT"] },
+        "totalWorkouts": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "username", "createdAt", "updatedAt"]
+    },
+    "UserRoutine": {
+      "title": "UserRoutine",
+      "description": "Cloud-synced workout routine belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "folderName": { "type": "string" },
+        "notes": { "type": "string" },
+        "exerciseCount": { "type": "integer" },
+        "scheduledDays": { "type": "string" },
+        "payloadJson": { "type": "string", "description": "Compact serialized exercise list for sync" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "name", "exerciseCount", "createdAt", "updatedAt"]
+    },
+    "UserWorkout": {
+      "title": "UserWorkout",
+      "description": "Cloud-synced completed workout record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "startedAtMs": { "type": "integer" },
+        "finishedAtMs": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "totalVolumeKg": { "type": "number" },
+        "totalSets": { "type": "integer" },
+        "totalReps": { "type": "integer" },
+        "prCount": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "payloadJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "durationSeconds", "totalVolumeKg", "totalSets", "createdAt", "updatedAt"]
+    },
+    "BodyMeasurementEntry": {
+      "title": "BodyMeasurementEntry",
+      "description": "Cloud-synced body measurement record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "metric": { "type": "string" },
+        "value": { "type": "number" },
+        "unit": { "type": "string" },
+        "notes": { "type": "string" },
+        "recordedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "metric", "value", "unit", "recordedAtMs", "createdAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Public or private workout/routine/progress share in the community feed.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "postType": { "type": "string", "enum": ["WORKOUT", "ROUTINE", "PR", "PROGRESS"] },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "exerciseSummary": { "type": "string" },
+        "totalVolumeKg": { "type": "number" },
+        "durationSeconds": { "type": "integer" },
+        "totalSets": { "type": "integer" },
+        "prCount": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["authorId", "authorName", "authorUsername", "postType", "title", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Single like reaction document keyed by liker UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reaction": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "reaction", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on a social post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["authorId", "authorName", "authorUsername", "text", "createdAt"]
+    },
+    "PublicDirectoryUser": {
+      "title": "PublicDirectoryUser",
+      "description": "Non-PII public profile card for social discovery without exposing private settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "username": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "totalWorkouts": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "username", "visibility", "updatedAt"]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "User following relationship.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "targetUsername": { "type": "string" },
+        "targetDisplayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "targetUserId", "targetUsername", "targetDisplayName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private owner-only user profile and preferences."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "UserRoutine" },
+      "description": "Owner-only cloud-synced workout routines."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "UserWorkout" },
+      "description": "Owner-only cloud-synced completed workouts."
+    },
+    "/users/{userId}/measurements/{measurementId}": {
+      "schema": { "$ref": "BodyMeasurementEntry" },
+      "description": "Owner-only cloud-synced body measurements."
+    },
+    "/users/{userId}/following/{targetUid}": {
+      "schema": { "$ref": "FollowEdge" },
+      "description": "Owner-only list of followed athletes."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "PublicDirectoryUser" },
+      "description": "Publicly searchable athlete directory without PII."
+    },
+    "/social_posts/{postId}": {
+      "schema": { "$ref": "SocialPost" },
+      "description": "Community feed posts (public readable when visibility == PUBLIC; owner always readable)."
+    },
+    "/social_posts/{postId}/likes/{likerId}": {
+      "schema": { "$ref": "PostLike" },
+      "description": "Per-user like/reaction documents on a social post."
+    },
+    "/social_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "PostComment" },
+      "description": "Comments on a social post."
+    }
+  }
+}

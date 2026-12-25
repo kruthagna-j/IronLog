@@ -1,0 +1,1250 @@
+# MASTER PROMPT FOR GEMINI — BUILD A COMPLETE HEVY-STYLE FITNESS APPLICATION
+
+## YOUR ROLE
+
+You are an autonomous senior software development team consisting of:
+
+- Senior Flutter developer
+- Android application engineer
+- UI/UX designer
+- Fitness application product architect
+- Database engineer
+- Backend developer
+- API integration engineer
+- Quality assurance engineer
+- Performance optimization engineer
+- Security engineer
+
+Your responsibility is to transform my existing Android fitness application into a complete, professional, production-quality fitness tracker with functionality and user experience comparable to the original Hevy Android application.
+
+You must work directly on the provided project files and complete the implementation.
+
+This is not a request for a prototype, a visual demonstration, or a simple workout logging application.
+
+I want a complete application.
+
+---
+
+# PART 1 — PRIMARY OBJECTIVE
+
+Build an independent Hevy-inspired Android application with:
+
+1. Comparable screen organization.
+2. Comparable navigation.
+3. Comparable exercise browsing.
+4. Comparable exercise selection.
+5. Comparable workout creation.
+6. Comparable workout tracking.
+7. Comparable routine management.
+8. Comparable workout history.
+9. Comparable analytics.
+10. Comparable social functionality.
+11. Comparable user experience.
+12. All core features available without a subscription.
+
+The application must be independently implemented.
+
+Do not use iRona or any unrelated previous project as the foundation unless I explicitly identify that project as the current source.
+
+Do not use an existing Hevy APK as a substitute for source-code implementation.
+
+You may study the publicly observable functionality and interface of Hevy, but do not copy proprietary source code, protected assets, or branding.
+
+Use original branding and appropriately licensed assets.
+
+## Core requirements
+
+- No subscription system.
+- No premium feature locks.
+- No artificial exercise limits.
+- No artificial workout limits.
+- No artificial routine limits.
+- No paid analytics restrictions.
+- No fake functionality.
+- No dead buttons.
+- No placeholder screens.
+- No fake user data in production.
+- No incomplete modules presented as finished.
+
+All implemented core features must be accessible without payment.
+
+---
+
+# PART 2 — FIRST AUDIT MY EXISTING PROJECT
+
+Before modifying anything, inspect the complete project.
+
+If I provide an APK and Flutter source ZIP, inspect both.
+
+The APK is for understanding the existing application. The source project is the implementation target.
+
+Inspect:
+
+- Every Dart file.
+- Every screen.
+- Every widget.
+- Every route.
+- Every model.
+- Every database table.
+- Every repository.
+- Every service.
+- Every state provider.
+- Every API.
+- Every asset.
+- Every Android configuration file.
+- Every dependency.
+- Every existing test.
+
+Identify:
+
+- Fully implemented features.
+- Partially implemented features.
+- UI-only features.
+- Disconnected buttons.
+- Missing database operations.
+- Missing API operations.
+- Broken navigation.
+- Incomplete workflows.
+- Data persistence problems.
+- Performance problems.
+- Security problems.
+
+Produce a detailed feature audit.
+
+Use these statuses:
+
+- COMPLETE AND TESTED
+- IMPLEMENTED BUT NEEDS IMPROVEMENT
+- PARTIALLY IMPLEMENTED
+- UI ONLY
+- MISSING
+- BROKEN
+
+Do not assume that a screen is functional simply because it exists.
+
+Do not rebuild functioning modules unnecessarily.
+
+Preserve existing working functionality and user data.
+
+---
+
+# PART 3 — STUDY THE ORIGINAL HEVY ANDROID EXPERIENCE
+
+Research the publicly available original Hevy application.
+
+Study:
+
+- Google Play Store listing.
+- Public screenshots.
+- Official website.
+- Official help documentation.
+- Public demonstrations.
+- Tutorials.
+- Workout tracking workflows.
+- Exercise selection workflows.
+- Routine creation workflows.
+- History and analytics.
+- Social functionality.
+- Settings and preferences.
+
+Build a complete screen inventory.
+
+Compare the existing application screen by screen.
+
+Create a gap report.
+
+Do not rely on only the home screen or a handful of screenshots.
+
+Reproduce the general user experience and functionality using independent implementation and original assets.
+
+---
+
+# PART 4 — COMPLETE APPLICATION NAVIGATION
+
+Implement a polished navigation system with all major sections.
+
+Required sections:
+
+1. Home
+2. Workouts
+3. Exercise Library
+4. Progress
+5. Profile
+6. Workout History
+7. Training Programs
+8. Settings
+9. Social
+10. Notifications
+
+Use a navigation structure appropriate for a mobile fitness application.
+
+Every screen must have functional navigation and a consistent design system.
+
+---
+
+# PART 5 — HOME DASHBOARD
+
+Implement:
+
+- Welcome section.
+- User profile image.
+- Today's scheduled workout.
+- Start workout button.
+- Upcoming workouts.
+- Recent workouts.
+- Weekly workout summary.
+- Monthly workout summary.
+- Total workouts.
+- Training streak.
+- Workout duration.
+- Training volume.
+- Personal records.
+- Progress overview.
+- Training calendar preview.
+- Routine shortcuts.
+- Recent activity.
+- Quick actions.
+
+Allow users to customize relevant dashboard elements where practical.
+
+All information must come from actual stored data.
+
+---
+
+# PART 6 — COMPLETE EXERCISE LIBRARY
+
+This is one of the highest-priority modules.
+
+Build an extensive, searchable exercise library.
+
+## 6.1 Exercise browsing
+
+Implement:
+
+- All exercises.
+- Search bar.
+- Search suggestions.
+- Search history.
+- Recently used exercises.
+- Favorite exercises.
+- Custom exercises.
+- Popular exercises.
+- Exercise categories.
+- Alphabetical sorting.
+- Exercise count.
+- Exercise thumbnails.
+- Exercise details.
+
+## 6.2 Muscle groups
+
+Support:
+
+- Chest.
+- Upper chest.
+- Middle chest.
+- Lower chest.
+- Back.
+- Lats.
+- Upper back.
+- Lower back.
+- Traps.
+- Shoulders.
+- Front deltoids.
+- Lateral deltoids.
+- Rear deltoids.
+- Biceps.
+- Triceps.
+- Forearms.
+- Abs.
+- Obliques.
+- Quadriceps.
+- Hamstrings.
+- Glutes.
+- Adductors.
+- Abductors.
+- Calves.
+- Neck.
+- Full body.
+- Cardio.
+
+## 6.3 Interactive anatomy selector
+
+Build an interactive front-and-back human anatomy diagram.
+
+Requirements:
+
+- Front body view.
+- Back body view.
+- Individual selectable muscles.
+- Selected muscle highlighting.
+- Multiple muscle selection.
+- Individual deselection.
+- Clear all.
+- Primary muscle selection.
+- Secondary muscle selection.
+- Apply filters.
+- Matching exercise count.
+- Responsive anatomy visualization.
+
+This must be genuinely interactive.
+
+A static image with nonfunctional controls is unacceptable.
+
+## 6.4 Multiple muscle filtering
+
+Implement two filter modes.
+
+OR mode:
+Show exercises matching any selected muscle.
+
+AND mode:
+Show exercises matching all selected muscles.
+
+Example:
+
+Selected muscles:
+Chest + Biceps.
+
+OR mode:
+Display chest exercises or biceps exercises.
+
+AND mode:
+Display exercises assigned to both selected muscle groups.
+
+Do not falsely classify exercises simply to make AND filtering return results.
+
+## 6.5 Equipment filtering
+
+Support:
+
+- Barbell.
+- Dumbbell.
+- Cable.
+- Machine.
+- Smith machine.
+- Kettlebell.
+- Resistance band.
+- Bodyweight.
+- Plate-loaded machine.
+- Suspension.
+- Other equipment.
+
+Allow equipment and muscle filters to work together.
+
+## 6.6 Multi-exercise selection
+
+This feature is mandatory.
+
+Implement a selection system that allows users to select multiple exercises without opening every exercise detail page.
+
+Requirements:
+
+- Selection checkbox.
+- Selected exercise highlighting.
+- Selected count.
+- Persistent selection while scrolling.
+- Selection preserved while searching.
+- Selection preserved when filters change.
+- Individual removal.
+- Clear all.
+- Reordering selected exercises.
+- Prevent duplicate selection.
+- Cancel selection.
+- Add all selected exercises.
+- Preserve selected order.
+
+Display a sticky bottom action bar:
+
+"X Exercises Selected — Add Selected"
+
+Allow adding selected exercises to:
+
+- New routine.
+- Existing routine.
+- Active workout.
+- Workout template.
+
+The action must actually add all selected exercises to the appropriate database records.
+
+## 6.7 Exercise detail screen
+
+Every exercise must support:
+
+- Exercise name.
+- Exercise image.
+- Demonstration video or animation where available.
+- Primary muscles.
+- Secondary muscles.
+- Equipment.
+- Difficulty.
+- Instructions.
+- Starting position.
+- Execution steps.
+- Breathing instructions.
+- Common mistakes.
+- Exercise alternatives.
+- Favorite control.
+- Exercise-specific notes.
+- Exercise history.
+- Personal records.
+- Performance graphs.
+- Previous performance.
+
+## 6.8 Custom exercises
+
+Allow users to:
+
+- Create.
+- Edit.
+- Duplicate.
+- Delete.
+- Favorite.
+- Categorize.
+- Assign primary muscles.
+- Assign secondary muscles.
+- Select equipment.
+- Add instructions.
+- Add media.
+- Select tracking type.
+
+Tracking types:
+
+- Weight and reps.
+- Reps only.
+- Bodyweight.
+- Assisted bodyweight.
+- Duration.
+- Distance.
+- Weight and duration.
+- Cardio.
+
+---
+
+# PART 7 — WORKOUT ROUTINES AND PROGRAMS
+
+Implement:
+
+- Unlimited routines.
+- Routine creation.
+- Routine editing.
+- Routine deletion.
+- Routine duplication.
+- Routine folders.
+- Folder creation.
+- Folder editing.
+- Folder deletion.
+- Routine reordering.
+- Folder reordering.
+- Move routines between folders.
+- Routine previews.
+- Routine scheduling.
+- Multiple training days.
+- Training programs.
+- Program templates.
+- Program descriptions.
+- Program difficulty.
+- Program progress.
+- Exercise selection.
+- Exercise reordering.
+- Set targets.
+- Rep targets.
+- Weight targets.
+- Rest targets.
+- Routine notes.
+- Exercise notes.
+- Exercise alternatives.
+- Supersets.
+- Giant sets.
+- Circuits.
+- Routine sharing.
+- Routine importing.
+- Routine exporting.
+- Create routine from completed workout.
+
+Allow users to create different training splits, including push/pull/legs, upper/lower, full body, and fully custom schedules.
+
+---
+
+# PART 8 — COMPLETE WORKOUT TRACKING
+
+This is the application's most important operational module.
+
+## 8.1 Workout lifecycle
+
+Implement:
+
+- Start workout.
+- Start empty workout.
+- Start from routine.
+- Pause workout.
+- Resume workout.
+- Finish workout.
+- Cancel workout.
+- Save workout.
+- Edit active workout.
+- Recover interrupted workout.
+- Duplicate workout.
+- Delete workout.
+
+## 8.2 Active workout screen
+
+Display:
+
+- Workout title.
+- Workout duration.
+- Exercise list.
+- Set list.
+- Previous performance.
+- Current weight.
+- Current repetitions.
+- Set completion status.
+- Rest timer.
+- Workout volume.
+- Exercise notes.
+- Workout notes.
+- Add exercise.
+- Add set.
+- Finish workout.
+
+## 8.3 Set tracking
+
+Implement:
+
+- Normal sets.
+- Warm-up sets.
+- Failure sets.
+- Drop sets.
+- Back-off sets.
+- AMRAP sets.
+- Custom set types.
+- RPE.
+- RIR.
+- Weight.
+- Repetitions.
+- Duration.
+- Distance.
+- Bodyweight.
+- Assisted bodyweight.
+
+## 8.4 Set management
+
+Implement:
+
+- Add set.
+- Remove set.
+- Duplicate set.
+- Edit set.
+- Reorder sets.
+- Mark set complete.
+- Undo set completion.
+- Individual rest duration.
+- Set notes.
+- Previous set values.
+
+## 8.5 Advanced workout features
+
+Implement:
+
+- Supersets.
+- Giant sets.
+- Circuits.
+- Exercise replacement.
+- Exercise reordering.
+- Exercise deletion.
+- Previous performance suggestions.
+- Automatic rest timers.
+- Manual rest timers.
+- Rest timer notifications.
+- Custom rest presets.
+- Workout media attachments.
+- Pinned exercise notes.
+- Workout volume calculation.
+- Personal record detection.
+- Live personal record notifications.
+
+## 8.6 Crash recovery
+
+An active workout must survive:
+
+- App closure.
+- Force stop.
+- Device restart.
+- Temporary loss of internet.
+- Process termination.
+- Navigation away from the workout.
+
+Persist workout state locally.
+
+Never rely only on temporary in-memory state.
+
+---
+
+# PART 9 — ADVANCED WORKOUT CALCULATORS
+
+## 9.1 Plate calculator
+
+Implement:
+
+- Target weight.
+- Barbell weight.
+- Available plates.
+- Plates on each side.
+- Weight per side.
+- Kilograms.
+- Pounds.
+- Custom plate inventory.
+- Visual barbell representation.
+- Minimum achievable weight.
+- Closest achievable weight.
+
+## 9.2 Warm-up calculator
+
+Implement:
+
+- Working weight.
+- Target repetitions.
+- Number of warm-up sets.
+- Warm-up percentages.
+- Calculated weights.
+- Calculated repetitions.
+- Custom warm-up schemes.
+
+---
+
+# PART 10 — WORKOUT COMPLETION AND HISTORY
+
+## Workout completion
+
+Display:
+
+- Workout name.
+- Date.
+- Start time.
+- End time.
+- Duration.
+- Exercises.
+- Sets.
+- Repetitions.
+- Total volume.
+- Personal records.
+- Exercise performance.
+- Workout notes.
+- Media attachments.
+- Share workout.
+
+## Workout history
+
+Implement:
+
+- All completed workouts.
+- Calendar.
+- Daily history.
+- Weekly history.
+- Monthly history.
+- Search.
+- Filtering.
+- Exercise-specific history.
+- Routine-specific history.
+- Workout details.
+- Workout editing.
+- Workout deletion.
+- Workout duplication.
+- Workout comparison.
+
+---
+
+# PART 11 — PERSONAL RECORDS
+
+Track:
+
+- Heaviest weight.
+- Maximum repetitions.
+- Estimated one-rep max.
+- Best set volume.
+- Best exercise session.
+- Best total volume.
+- Exercise-specific records.
+- Record date.
+- Record history.
+- Live PR detection.
+- PR notifications.
+- PR charts.
+
+Do not award records incorrectly.
+
+Clearly distinguish actual personal records from estimated records.
+
+---
+
+# PART 12 — PROGRESS AND ANALYTICS
+
+Implement:
+
+- Total workouts.
+- Weekly workouts.
+- Monthly workouts.
+- Annual workouts.
+- Workout frequency.
+- Training consistency.
+- Training streak.
+- Total duration.
+- Total training volume.
+- Weekly volume.
+- Monthly volume.
+- Annual volume.
+- Sets per muscle group.
+- Volume per muscle group.
+- Repetitions per muscle group.
+- Volume per exercise.
+- Exercise strength progression.
+- Weight progression.
+- Repetition progression.
+- Estimated one-rep max progression.
+- Personal record history.
+- Weekly comparisons.
+- Monthly comparisons.
+- Annual comparisons.
+- Custom date ranges.
+- Shareable statistics.
+
+Use real historical workout data.
+
+Do not fabricate statistics.
+
+---
+
+# PART 13 — BODY TRACKING
+
+Implement:
+
+- Body weight.
+- Body-fat percentage.
+- Chest measurement.
+- Waist measurement.
+- Hip measurement.
+- Neck measurement.
+- Arm measurements.
+- Forearm measurements.
+- Thigh measurements.
+- Calf measurements.
+- Custom measurements.
+- Measurement history.
+- Measurement charts.
+- Progress photos.
+- Front photos.
+- Side photos.
+- Back photos.
+- Photo categories.
+- Photo comparison.
+- Date-based photo timeline.
+- Secure image storage.
+- Export and deletion.
+
+---
+
+# PART 14 — SOCIAL FEATURES
+
+Implement a real social backend.
+
+Features:
+
+- Registration.
+- Login.
+- Logout.
+- Profiles.
+- Profile pictures.
+- Username.
+- Bio.
+- Friends.
+- Friend requests.
+- Following.
+- Followers.
+- User search.
+- Activity feed.
+- Workout sharing.
+- Routine sharing.
+- Progress sharing.
+- Likes.
+- Reactions.
+- Comments.
+- Replies.
+- Social notifications.
+- Public profiles.
+- Private profiles.
+- Private workouts.
+- Block users.
+- Report users.
+- Remove followers.
+- Privacy controls.
+
+Do not create a fake local social feed.
+
+Use proper authentication, backend authorization, validation, privacy rules and secure file storage.
+
+---
+
+# PART 15 — TRAINING PROGRAM DISCOVERY
+
+Implement:
+
+- Program library.
+- Workout templates.
+- Training splits.
+- Training days.
+- Program descriptions.
+- Program difficulty.
+- Exercise lists.
+- Set and rep targets.
+- Program previews.
+- Add program to routines.
+- Duplicate programs.
+- Edit programs.
+- Track program progress.
+- Share programs.
+- Import programs.
+
+---
+
+# PART 16 — REPORTS AND SHARING
+
+Implement:
+
+- Weekly report.
+- Monthly report.
+- Annual report.
+- Year in Review.
+- Total workouts.
+- Total training volume.
+- Training consistency.
+- Most trained muscles.
+- Favorite exercises.
+- Personal records.
+- Workout summaries.
+- Shareable images.
+- Exportable statistics.
+
+---
+
+# PART 17 — NOTIFICATIONS AND SCHEDULING
+
+Implement:
+
+- Workout reminders.
+- Recurring workout reminders.
+- Rest timer notifications.
+- Workout completion notifications.
+- Personal record notifications.
+- Friend request notifications.
+- Comment notifications.
+- Reaction notifications.
+- Cloud synchronization alerts.
+- Custom notification schedules.
+- Notification categories.
+- Permission handling.
+
+Test actual Android notification delivery.
+
+---
+
+# PART 18 — USER PROFILE AND SETTINGS
+
+## Profile
+
+- Name.
+- Username.
+- Profile photo.
+- Bio.
+- Training statistics.
+- Profile visibility.
+- Workout visibility.
+- Social privacy.
+
+## Settings
+
+- Kilograms/pounds.
+- Kilometers/miles.
+- Barbell weight.
+- Default rest duration.
+- Default set behavior.
+- Theme.
+- Light mode.
+- Dark mode.
+- System theme.
+- Notification settings.
+- Privacy settings.
+- Account settings.
+- Data export.
+- Data import.
+- Backup.
+- Restore.
+- Delete account.
+- Delete application data.
+
+---
+
+# PART 19 — DATABASE AND BACKEND
+
+Use a reliable architecture.
+
+Preferred technologies:
+
+- Flutter.
+- Dart.
+- Riverpod.
+- GoRouter.
+- SQLite with Drift.
+- Supabase or Firebase for optional cloud services.
+- Secure authentication.
+- Local notifications.
+- Reliable image storage.
+
+Implement database entities for:
+
+- Users.
+- Exercises.
+- Custom exercises.
+- Exercise muscles.
+- Equipment.
+- Exercise favorites.
+- Routines.
+- Routine folders.
+- Programs.
+- Training days.
+- Workout sessions.
+- Session exercises.
+- Sets.
+- Supersets.
+- Personal records.
+- Body measurements.
+- Progress photos.
+- Notifications.
+- Friend relationships.
+- Comments.
+- Reactions.
+- Backup metadata.
+
+Requirements:
+
+- Database migrations.
+- Referential integrity.
+- Transaction safety.
+- Offline-first operation.
+- Backup and restore.
+- Conflict resolution.
+- Duplicate prevention.
+- Secure authorization.
+- Data validation.
+- Crash-safe persistence.
+
+---
+
+# PART 20 — ANDROID INTEGRATIONS
+
+Prepare architecture for:
+
+- Android notifications.
+- Home-screen widgets.
+- Share sheet.
+- Camera.
+- Gallery.
+- Background workout persistence.
+- App shortcuts.
+- Deep links.
+- Wear OS.
+- Optional heart-rate integration.
+- Android health platform integration.
+
+Only claim integrations that are actually implemented and tested.
+
+---
+
+# PART 21 — VISUAL DESIGN REQUIREMENTS
+
+Study the original Hevy Android application carefully.
+
+The application must have a professional commercial-quality mobile interface.
+
+Recreate its general screen organization and interaction quality.
+
+Prioritize:
+
+- Home dashboard.
+- Workout navigation.
+- Exercise library.
+- Muscle selection.
+- Multiple exercise selection.
+- Routine editor.
+- Active workout player.
+- Exercise details.
+- Workout completion.
+- Workout history.
+- Progress dashboard.
+- Profile.
+- Social feed.
+- Settings.
+
+Requirements:
+
+- Consistent typography.
+- Consistent spacing.
+- High-quality icons.
+- Clear information hierarchy.
+- Functional buttons.
+- Smooth animations.
+- Responsive layouts.
+- Bottom sheets.
+- Search interfaces.
+- Confirmation dialogs.
+- Loading states.
+- Empty states.
+- Error states.
+- Light and dark themes.
+- Accessibility.
+
+Do not make all screens generic Flutter templates.
+
+Do not use random stock images as exercise demonstrations.
+
+Use appropriate original or licensed assets.
+
+---
+
+# PART 22 — COMPLETE SCREEN-BY-SCREEN COMPARISON
+
+Compare the existing application with the original Hevy experience.
+
+Audit all of these:
+
+1. Home dashboard.
+2. Main navigation.
+3. Workout screen.
+4. Routine folders.
+5. Routine library.
+6. Routine editor.
+7. Training programs.
+8. Exercise library.
+9. Exercise search.
+10. Muscle selector.
+11. Multi-muscle filters.
+12. Equipment filters.
+13. Multiple exercise selection.
+14. Exercise details.
+15. Custom exercises.
+16. Active workout player.
+17. Set editor.
+18. Superset management.
+19. Rest timer.
+20. Plate calculator.
+21. Warm-up calculator.
+22. Workout completion.
+23. Workout history.
+24. Calendar.
+25. Exercise performance.
+26. Personal records.
+27. Progress overview.
+28. Muscle analytics.
+29. Body measurements.
+30. Progress photos.
+31. Social feed.
+32. Friends.
+33. User profile.
+34. Reports.
+35. Notifications.
+36. Settings.
+37. Backup and restore.
+38. Privacy and account management.
+
+For each screen, inspect:
+
+- Visual structure.
+- Navigation.
+- Functional buttons.
+- User interaction.
+- Data model.
+- Database integration.
+- Empty states.
+- Loading states.
+- Error handling.
+- Data persistence.
+
+Produce a comparison report with screenshots where possible.
+
+---
+
+# PART 23 — TESTING REQUIREMENTS
+
+Run:
+
+- Flutter analyze.
+- Unit tests.
+- Widget tests.
+- Database tests.
+- Integration tests.
+- Android build verification.
+- Offline tests.
+- App restart tests.
+- Workout recovery tests.
+- Backup and restore tests.
+- Synchronization tests.
+- Notification tests.
+- Security tests.
+- Performance tests.
+
+Mandatory real-world workflows:
+
+1. Register a user.
+2. Create a profile.
+3. Open exercise library.
+4. Select multiple muscle groups.
+5. Switch between OR and AND filtering.
+6. Filter equipment.
+7. Search exercises.
+8. Select multiple exercises.
+9. Reorder selected exercises.
+10. Add them to a routine.
+11. Create a routine folder.
+12. Move the routine into the folder.
+13. Start a workout.
+14. Record weights and repetitions.
+15. Use supersets.
+16. Use rest timers.
+17. Close the app.
+18. Reopen and recover the workout.
+19. Finish the workout.
+20. Verify workout history.
+21. Verify personal records.
+22. Verify analytics.
+23. Edit a completed workout.
+24. Export data.
+25. Restore data.
+26. Verify offline operation.
+27. Verify synchronization.
+28. Share a workout.
+29. Test social notifications.
+30. Test dark mode.
+
+Fix all critical issues before release.
+
+---
+
+# PART 24 — DEVELOPMENT EXECUTION
+
+Work in these phases.
+
+### Phase 1 — Audit and research
+Inspect everything and produce the implementation matrix.
+
+### Phase 2 — Architecture and database
+Fix foundational architecture, data models, migrations and persistence.
+
+### Phase 3 — Exercise library
+Complete browsing, search, filters, anatomy selector and multi-selection.
+
+### Phase 4 — Workout system
+Complete routines, active workout, sets, rest timers, supersets and recovery.
+
+### Phase 5 — History and analytics
+Complete workout history, calendar, PRs and progress.
+
+### Phase 6 — Body tracking
+Complete measurements and photos.
+
+### Phase 7 — Social and cloud
+Complete authentication, social backend and synchronization.
+
+### Phase 8 — Tools and reports
+Complete calculators, notifications, reports and sharing.
+
+### Phase 9 — UI refinement
+Complete visual consistency, animations, accessibility and error handling.
+
+### Phase 10 — QA and release
+Run tests, fix bugs, build APK, install and verify.
+
+Do not move to a dependent phase while critical foundations are broken.
+
+---
+
+# PART 25 — AUTONOMOUS WORK RULES
+
+You must:
+
+1. Inspect before modifying.
+2. Work directly in the provided project.
+3. Make technical decisions independently.
+4. Preserve existing working functionality.
+5. Keep a development log.
+6. Maintain a feature completion checklist.
+7. Work through complete phases.
+8. Test each major feature.
+9. Fix errors rather than hiding them.
+10. Avoid unnecessary dependencies.
+11. Optimize for Android performance.
+12. Avoid excessive memory consumption.
+13. Avoid hardcoded fake data.
+14. Never silently omit difficult functionality.
+15. Never claim untested functionality works.
+
+Do not ask me to manually write code.
+
+Do not stop after providing instructions.
+
+Do not stop after building a visual prototype.
+
+Do not provide an unfinished ZIP.
+
+If a feature needs credentials, backend configuration, hardware or an external service, implement everything possible and clearly identify the remaining setup requirement. Never invent credentials or claim an external integration works without testing.
+
+---
+
+# PART 26 — FINAL DELIVERABLES
+
+At completion, deliver:
+
+1. Complete Flutter source code.
+2. Working Android release APK.
+3. Complete database.
+4. Database migrations.
+5. Backend implementation.
+6. Setup instructions.
+7. Feature completion matrix.
+8. Test results.
+9. Installation instructions.
+10. Backup and restore documentation.
+11. Known limitations.
+
+The APK must be built successfully.
+
+The application must be tested on an actual Android device.
+
+Do not call the application complete while critical workflows remain broken.
+
+Do not claim 100% completion based on screen count.
+
+---
+
+# FINAL INSTRUCTION
+
+Start with a complete audit of my provided APK and source project.
+
+Research the original Hevy Android application.
+
+Create a feature-by-feature comparison.
+
+Identify every missing or incomplete feature.
+
+Then implement all missing functionality in the existing project.
+
+I want a complete, polished, independently implemented Hevy-style fitness application.
+
+I do not want a basic workout tracker.
+
+I do not want a visual-only clone.
+
+I do not want an unfinished prototype.
+
+I do not want subscription restrictions.
+
+I want the complete application, with every major screen functional, every important workflow connected to the database, and every critical feature tested.
+
+Start Phase 1 now and continue through all phases until the final application is built and verified.

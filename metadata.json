@@ -1,0 +1,6 @@
+{
+  "name": "IronLog",
+  "description": "Independent strength training tracker with interactive anatomy muscle filtering, routines, crash-safe active workout logging, calculators, analytics, body tracking, and social feed.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

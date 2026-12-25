@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 280)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('profileVisibility' in data) || data.profileVisibility in ['PUBLIC', 'PRIVATE']) &&
+        (!('workoutVisibility' in data) || data.workoutVisibility in ['PUBLIC', 'PRIVATE']) &&
+        (!('weightUnit' in data) || data.weightUnit in ['KG', 'LB']) &&
+        (!('distanceUnit' in data) || data.distanceUnit in ['KM', 'MI']) &&
+        (!('barbellWeightKg' in data) || (data.barbellWeightKg is number && data.barbellWeightKg >= 0 && data.barbellWeightKg <= 100)) &&
+        (!('defaultRestSeconds' in data) || (data.defaultRestSeconds is int && data.defaultRestSeconds >= 10 && data.defaultRestSeconds <= 600)) &&
+        (!('themeMode' in data) || data.themeMode in ['SYSTEM', 'DARK', 'LIGHT']) &&
+        (!('totalWorkouts' in data) || (data.totalWorkouts is int && data.totalWorkouts >= 0 && data.totalWorkouts <= 1000000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoutine(data) {
+      return data.userId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('folderName' in data) || (data.folderName is string && data.folderName.size() <= 60)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.exerciseCount is int && data.exerciseCount >= 0 && data.exerciseCount <= 100 &&
+        (!('scheduledDays' in data) || (data.scheduledDays is string && data.scheduledDays.size() <= 100)) &&
+        (!('payloadJson' in data) || (data.payloadJson is string && data.payloadJson.size() <= 200000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkout(data) {
+      return data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        (!('startedAtMs' in data) || (data.startedAtMs is int && data.startedAtMs >= 0)) &&
+        (!('finishedAtMs' in data) || (data.finishedAtMs is int && data.finishedAtMs >= 0)) &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 * 7 &&
+        data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 10000000 &&
+        data.totalSets is int && data.totalSets >= 0 && data.totalSets <= 2000 &&
+        (!('totalReps' in data) || (data.totalReps is int && data.totalReps >= 0 && data.totalReps <= 100000)) &&
+        (!('prCount' in data) || (data.prCount is int && data.prCount >= 0 && data.prCount <= 500)) &&
+        (!('visibility' in data) || data.visibility in ['PUBLIC', 'PRIVATE']) &&
+        (!('payloadJson' in data) || (data.payloadJson is string && data.payloadJson.size() <= 300000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeasurement(data) {
+      return data.userId == request.auth.uid &&
+        data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 60 &&
+        data.value is number && data.value >= 0 && data.value <= 2000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.recordedAtMs is int && data.recordedAtMs >= 0 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFollow(data) {
+      return data.userId == request.auth.uid &&
+        data.targetUserId is string && isValidId(data.targetUserId) &&
+        data.targetUsername is string && data.targetUsername.size() >= 1 && data.targetUsername.size() <= 40 &&
+        data.targetDisplayName is string && data.targetDisplayName.size() >= 1 && data.targetDisplayName.size() <= 80 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 280)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        (!('totalWorkouts' in data) || (data.totalWorkouts is int && data.totalWorkouts >= 0 && data.totalWorkouts <= 1000000)) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSocialPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorUsername is string && data.authorUsername.size() >= 1 && data.authorUsername.size() <= 40 &&
+        (!('authorPhotoUrl' in data) || (data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 500)) &&
+        data.postType in ['WORKOUT', 'ROUTINE', 'PR', 'PROGRESS'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 1000)) &&
+        (!('exerciseSummary' in data) || (data.exerciseSummary is string && data.exerciseSummary.size() <= 2000)) &&
+        (!('totalVolumeKg' in data) || (data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 10000000)) &&
+        (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 * 7)) &&
+        (!('totalSets' in data) || (data.totalSets is int && data.totalSets >= 0 && data.totalSets <= 2000)) &&
+        (!('prCount' in data) || (data.prCount is int && data.prCount >= 0 && data.prCount <= 500)) &&
+        data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 10000000 &&
+        data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPostLike(data) {
+      return data.userId == request.auth.uid &&
+        data.reaction is string && data.reaction in ['FIRE', 'MUSCLE', 'CLAP', 'LIKE'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPostComment(data) {
+      return data.authorId == request.auth.uid &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorUsername is string && data.authorUsername.size() >= 1 && data.authorUsername.size() <= 40 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- User Private Tree (Strict Owner Isolation) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'username', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'username', 'bio', 'photoUrl',
+          'profileVisibility', 'workoutVisibility', 'weightUnit', 'distanceUnit',
+          'barbellWeightKg', 'defaultRestSeconds', 'themeMode', 'totalWorkouts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'username', 'bio', 'photoUrl',
+          'profileVisibility', 'workoutVisibility', 'weightUnit', 'distanceUnit',
+          'barbellWeightKg', 'defaultRestSeconds', 'themeMode', 'totalWorkouts',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(routineId) &&
+          incoming().keys().hasAll(['userId', 'name', 'exerciseCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'folderName', 'notes', 'exerciseCount', 'scheduledDays', 'payloadJson', 'createdAt', 'updatedAt']) &&
+          isValidRoutine(incoming());
+        allow update: if isOwner(userId) && isValidId(routineId) &&
+          isValidRoutine(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'folderName', 'notes', 'exerciseCount', 'scheduledDays', 'payloadJson', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      match /workouts/{workoutId} {
+        allow get: if isOwner(userId) && isValidId(workoutId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(workoutId) &&
+          incoming().keys().hasAll(['userId', 'title', 'durationSeconds', 'totalVolumeKg', 'totalSets', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'notes', 'startedAtMs', 'finishedAtMs',
+            'durationSeconds', 'totalVolumeKg', 'totalSets', 'totalReps',
+            'prCount', 'visibility', 'payloadJson', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidWorkout(incoming());
+        allow update: if isOwner(userId) && isValidId(workoutId) &&
+          isValidWorkout(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'startedAtMs', 'finishedAtMs',
+            'durationSeconds', 'totalVolumeKg', 'totalSets', 'totalReps',
+            'prCount', 'visibility', 'payloadJson', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(workoutId);
+      }
+
+      match /measurements/{measurementId} {
+        allow get: if isOwner(userId) && isValidId(measurementId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(measurementId) &&
+          incoming().keys().hasAll(['userId', 'metric', 'value', 'unit', 'recordedAtMs', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'metric', 'value', 'unit', 'notes', 'recordedAtMs', 'createdAt']) &&
+          isValidMeasurement(incoming());
+        allow update: if isOwner(userId) && isValidId(measurementId) &&
+          isValidMeasurement(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['metric', 'value', 'unit', 'notes', 'recordedAtMs']);
+        allow delete: if isOwner(userId) && isValidId(measurementId);
+      }
+
+      match /following/{targetUid} {
+        allow get: if isOwner(userId) && isValidId(targetUid);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(targetUid) &&
+          incoming().targetUserId == targetUid &&
+          incoming().keys().hasAll(['userId', 'targetUserId', 'targetUsername', 'targetDisplayName', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'targetUserId', 'targetUsername', 'targetDisplayName', 'createdAt']) &&
+          isValidFollow(incoming());
+        allow delete: if isOwner(userId) && isValidId(targetUid);
+      }
+    }
+
+    // --- Public Athlete Directory (No PII) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource.data.visibility == 'PUBLIC' || isOwner(userId));
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.userId == request.auth.uid);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'username', 'visibility', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'username', 'bio', 'photoUrl', 'visibility', 'totalWorkouts', 'updatedAt']) &&
+        isValidPublicProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'bio', 'photoUrl', 'visibility', 'totalWorkouts', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- Social Feed Posts ---
+    match /social_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(postId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'postType', 'title', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
+          'postType', 'title', 'summary', 'exerciseSummary',
+          'totalVolumeKg', 'durationSeconds', 'totalSets', 'prCount',
+          'likesCount', 'commentsCount', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSocialPost(incoming());
+      allow update: if isSignedIn() && isValidId(postId) && isValidSocialPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Author edits post content/visibility
+          (existing().authorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'visibility', 'updatedAt'])) ||
+          // Action 2: Any signed-in viewer increments/decrements likesCount by 1 on a PUBLIC post
+          (existing().visibility == 'PUBLIC' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+          // Action 3: Any signed-in viewer increments commentsCount by 1 on a PUBLIC post
+          (existing().visibility == 'PUBLIC' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            incoming().commentsCount == existing().commentsCount + 1)
+        );
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      match /likes/{likerId} {
+        allow get: if isSignedIn() && isValidId(likerId) && (
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
+        );
+        allow create: if isOwner(likerId) && isValidId(likerId) &&
+          incoming().keys().hasAll(['userId', 'reaction', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'reaction', 'createdAt']) &&
+          isValidPostLike(incoming());
+        allow delete: if isOwner(likerId) && isValidId(likerId);
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(commentId) && (
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
+        );
+        allow create: if isSignedIn() && isValidId(commentId) &&
+          incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['authorId', 'authorName', 'authorUsername', 'text', 'createdAt']) &&
+          isValidPostComment(incoming());
+        allow delete: if isSignedIn() && isValidId(commentId) && existing().authorId == request.auth.uid;
+      }
+    }
+  }
+}
