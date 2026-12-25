@@ -63,34 +63,57 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun IronLogRoot() {
     var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
+    var showSignIn by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
+            if (auth.currentUser != null) showSignIn = false
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
-    if (user == null) {
+    if (user == null && showSignIn) {
         IronLogTheme(themeMode = "DARK") {
-            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser; showSignIn = false })
         }
     } else {
-        key(user.uid) {
-            AuthenticatedIronLogApp(user = user)
+        val localMode = user == null
+        key(user?.uid ?: "local_guest") {
+            Box(Modifier.fillMaxSize()) {
+                IronLogApp(
+                    userId = user?.uid ?: "local_guest",
+                    displayName = user?.displayName ?: "Athlete",
+                    email = user?.email ?: "",
+                    photoUrl = user?.photoUrl?.toString()
+                )
+                if (localMode) {
+                    TextButton(
+                        onClick = { showSignIn = true },
+                        modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 4.dp)
+                    ) {
+                        Text("Sign in for cloud")
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun AuthenticatedIronLogApp(user: FirebaseUser) {
+private fun IronLogApp(
+    userId: String,
+    displayName: String,
+    email: String,
+    photoUrl: String?
+) {
     val context = LocalContext.current.applicationContext
     val databaseId = remember(context) { context.getString(R.string.firestore_database_id) }
 
     val vm: IronLogViewModel = viewModel(
-        key = user.uid,
+        key = userId,
         factory = viewModelFactory {
             initializer {
                 val roomDb = IronLogDatabase.getInstance(context)
@@ -102,10 +125,10 @@ private fun AuthenticatedIronLogApp(user: FirebaseUser) {
                     repo = repo,
                     cloud = cloud,
                     prefsStore = prefsStore,
-                    currentUserId = user.uid,
-                    userDisplayName = user.displayName ?: "Athlete",
-                    userEmail = user.email ?: "",
-                    userPhotoUrl = user.photoUrl?.toString()
+                    currentUserId = userId,
+                    userDisplayName = displayName,
+                    userEmail = email,
+                    userPhotoUrl = photoUrl
                 )
             }
         }
