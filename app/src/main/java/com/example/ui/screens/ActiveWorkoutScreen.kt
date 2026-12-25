@@ -25,6 +25,7 @@ import com.example.data.local.ActiveExerciseEntity
 import com.example.data.local.ActiveSetEntity
 import com.example.domain.FitnessCalculators
 import com.example.domain.SetType
+import com.example.domain.TrackingType
 import com.example.ui.IronLogViewModel
 import com.example.ui.MainTab
 import com.example.ui.ModalRoute
@@ -423,11 +424,29 @@ private fun ActiveExerciseCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Column headers
+            // Tracking-mode-aware column headers.
+            val tracking = TrackingType.fromNameSafe(exercise.trackingType)
+            val showWeight = tracking == TrackingType.WEIGHT_AND_REPS ||
+                tracking == TrackingType.ASSISTED_BODYWEIGHT ||
+                tracking == TrackingType.WEIGHT_AND_DURATION
+            val showReps = tracking == TrackingType.WEIGHT_AND_REPS ||
+                tracking == TrackingType.REPS_ONLY ||
+                tracking == TrackingType.BODYWEIGHT ||
+                tracking == TrackingType.ASSISTED_BODYWEIGHT
+            val showDuration = tracking == TrackingType.DURATION ||
+                tracking == TrackingType.WEIGHT_AND_DURATION ||
+                tracking == TrackingType.CARDIO
+            val showDistance = tracking == TrackingType.DISTANCE || tracking == TrackingType.CARDIO
+
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(unitLabel.uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("REPS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showWeight) Text(
+                    if (tracking == TrackingType.ASSISTED_BODYWEIGHT) "ASSIST" else unitLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (showReps) Text("REPS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showDuration) Text("SEC", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showDistance) Text("METERS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.9f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("RPE", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(46.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(48.dp))
             }
@@ -437,6 +456,7 @@ private fun ActiveExerciseCard(
                 ActiveSetRow(
                     index = idx + 1,
                     set = set,
+                    trackingType = exercise.trackingType,
                     toDisplayWeight = toDisplayWeight,
                     fromDisplayWeight = fromDisplayWeight,
                     onUpdate = onUpdateSet,
@@ -464,6 +484,7 @@ private fun ActiveExerciseCard(
 private fun ActiveSetRow(
     index: Int,
     set: ActiveSetEntity,
+    trackingType: String,
     toDisplayWeight: (Double) -> Double,
     fromDisplayWeight: (Double) -> Double,
     onUpdate: (ActiveSetEntity) -> Unit,
@@ -478,6 +499,24 @@ private fun ActiveSetRow(
     var repsText by remember(set.id, set.reps) {
         mutableStateOf(if (set.reps <= 0) "" else set.reps.toString())
     }
+    var durationText by remember(set.id, set.durationSeconds) {
+        mutableStateOf(if (set.durationSeconds <= 0) "" else set.durationSeconds.toString())
+    }
+    var distanceText by remember(set.id, set.distanceMeters) {
+        mutableStateOf(if (set.distanceMeters <= 0.0) "" else String.format(java.util.Locale.US, "%.2f", set.distanceMeters))
+    }
+    val tracking = TrackingType.fromNameSafe(trackingType)
+    val showWeight = tracking == TrackingType.WEIGHT_AND_REPS ||
+        tracking == TrackingType.ASSISTED_BODYWEIGHT ||
+        tracking == TrackingType.WEIGHT_AND_DURATION
+    val showReps = tracking == TrackingType.WEIGHT_AND_REPS ||
+        tracking == TrackingType.REPS_ONLY ||
+        tracking == TrackingType.BODYWEIGHT ||
+        tracking == TrackingType.ASSISTED_BODYWEIGHT
+    val showDuration = tracking == TrackingType.DURATION ||
+        tracking == TrackingType.WEIGHT_AND_DURATION ||
+        tracking == TrackingType.CARDIO
+    val showDistance = tracking == TrackingType.DISTANCE || tracking == TrackingType.CARDIO
     var rpeText by remember(set.id, set.rpe) {
         mutableStateOf(set.rpe?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
     }
@@ -529,32 +568,62 @@ private fun ActiveSetRow(
             }
         }
 
-        // Weight input
-        OutlinedTextField(
-            value = weightText,
-            onValueChange = { v ->
-                weightText = v
-                val d = v.toDoubleOrNull() ?: 0.0
-                onUpdate(set.copy(weightKg = fromDisplayWeight(d.coerceAtLeast(0.0))))
-            },
-            placeholder = { Text("0") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.weight(1f)
-        )
+        if (showWeight) {
+            OutlinedTextField(
+                value = weightText,
+                onValueChange = { v ->
+                    weightText = v
+                    val d = v.toDoubleOrNull() ?: 0.0
+                    onUpdate(set.copy(weightKg = fromDisplayWeight(d.coerceAtLeast(0.0))))
+                },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-        // Reps input
-        OutlinedTextField(
-            value = repsText,
-            onValueChange = { v ->
-                repsText = v
-                onUpdate(set.copy(reps = v.toIntOrNull()?.coerceIn(0, 999) ?: 0))
-            },
-            placeholder = { Text("0") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(0.85f)
-        )
+        if (showReps) {
+            OutlinedTextField(
+                value = repsText,
+                onValueChange = { v ->
+                    repsText = v
+                    onUpdate(set.copy(reps = v.toIntOrNull()?.coerceIn(0, 999) ?: 0))
+                },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.85f)
+            )
+        }
+
+        if (showDuration) {
+            OutlinedTextField(
+                value = durationText,
+                onValueChange = { v ->
+                    durationText = v
+                    onUpdate(set.copy(durationSeconds = v.toIntOrNull()?.coerceIn(0, 86400) ?: 0))
+                },
+                placeholder = { Text("sec") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.85f)
+            )
+        }
+
+        if (showDistance) {
+            OutlinedTextField(
+                value = distanceText,
+                onValueChange = { v ->
+                    distanceText = v
+                    onUpdate(set.copy(distanceMeters = (v.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 1_000_000.0)))
+                },
+                placeholder = { Text("m") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(0.9f)
+            )
+        }
 
         // RPE input
         OutlinedTextField(
