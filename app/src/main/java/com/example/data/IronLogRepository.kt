@@ -4,6 +4,7 @@ import com.example.data.local.*
 import com.example.data.remote.CloudRepository
 import com.example.domain.FitnessCalculators
 import com.example.domain.RecordType
+import com.example.domain.TrackingType
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -443,7 +444,8 @@ class IronLogRepository(
     /**
      * Checks live if a completed set beats existing PRs for that exercise.
      */
-    suspend fun checkLivePr(exerciseId: String, weightKg: Double, reps: Int): Boolean {
+    suspend fun checkLivePr(exerciseId: String, weightKg: Double, reps: Int, trackingType: String): Boolean {
+        if (TrackingType.fromNameSafe(trackingType) != TrackingType.WEIGHT_AND_REPS) return false
         if (weightKg <= 0.0 || reps <= 0) return false
         val existing = historyDao.getPrsForExercise(exerciseId)
         val bestWeight = existing.filter { it.recordType == RecordType.HEAVIEST_WEIGHT.name }.maxOfOrNull { it.value } ?: 0.0
@@ -487,6 +489,12 @@ class IronLogRepository(
             )
             exerciseDao.updateLastUsed(ae.exerciseId, now)
 
+            val tracking = TrackingType.fromNameSafe(ae.trackingType)
+            val supportsLoadRecords = tracking == TrackingType.WEIGHT_AND_REPS
+            val supportsRepRecords = tracking == TrackingType.WEIGHT_AND_REPS ||
+                tracking == TrackingType.REPS_ONLY ||
+                tracking == TrackingType.BODYWEIGHT ||
+                tracking == TrackingType.ASSISTED_BODYWEIGHT
             val prevPrs = historyDao.getPrsForExercise(ae.exerciseId)
             var bestWeight = prevPrs.filter { it.recordType == RecordType.HEAVIEST_WEIGHT.name }.maxOfOrNull { it.value } ?: 0.0
             var bestReps = prevPrs.filter { it.recordType == RecordType.MAX_REPS.name }.maxOfOrNull { it.value }?.toInt() ?: 0
@@ -497,7 +505,7 @@ class IronLogRepository(
             var exSessionVol = 0.0
             val setsToSave = completedSets.ifEmpty { sets }
             for (s in setsToSave) {
-                val vol = if (s.setType == "WARMUP") 0.0 else s.weightKg * s.reps
+                val vol = if (supportsLoadRecords && s.setType != "WARMUP") s.weightKg * s.reps else 0.0
                 if (s.isCompleted) {
                     totalSets++
                     totalReps += s.reps
@@ -506,7 +514,7 @@ class IronLogRepository(
                 }
                 var isSetPr = false
                 if (s.isCompleted && s.setType != "WARMUP") {
-                    if (s.weightKg > bestWeight && s.weightKg > 0.0) {
+                    if (supportsLoadRecords && s.weightKg > bestWeight && s.weightKg > 0.0) {
                         bestWeight = s.weightKg
                         isSetPr = true
                         newPrs.add(
@@ -523,7 +531,7 @@ class IronLogRepository(
                             )
                         )
                     }
-                    if (s.reps > bestReps && s.reps > 0) {
+                    if (supportsRepRecords && s.reps > bestReps && s.reps > 0) {
                         bestReps = s.reps
                         newPrs.add(
                             PersonalRecordEntity(
@@ -539,7 +547,7 @@ class IronLogRepository(
                             )
                         )
                     }
-                    if (vol > bestSetVol && vol > 0.0) {
+                    if (supportsLoadRecords && vol > bestSetVol && vol > 0.0) {
                         bestSetVol = vol
                         newPrs.add(
                             PersonalRecordEntity(
@@ -555,8 +563,8 @@ class IronLogRepository(
                             )
                         )
                     }
-                    val e1rm = FitnessCalculators.estimateOneRepMax(s.weightKg, s.reps)
-                    if (e1rm > best1rm && s.weightKg > 0.0 && s.reps > 0) {
+                    val e1rm = if (supportsLoadRecords) FitnessCalculators.estimateOneRepMax(s.weightKg, s.reps) else 0.0
+                    if (supportsLoadRecords && e1rm > best1rm && s.weightKg > 0.0 && s.reps > 0) {
                         best1rm = e1rm
                         isSetPr = true
                         newPrs.add(
