@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.domain.FitnessCalculators
+import com.example.domain.TrackingType
 import com.example.ui.IronLogViewModel
 import com.example.ui.components.MetricStatCard
 import com.example.ui.theme.EmeraldPr
@@ -33,6 +34,8 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
     val allExs by vm.workoutExercises.collectAsState()
     val allSets by vm.workoutSets.collectAsState()
     val prefs by vm.prefs.collectAsState()
+    val exerciseCatalog by vm.exercises.collectAsState()
+    val exerciseById = remember(exerciseCatalog) { exerciseCatalog.associateBy { it.id } }
 
     val session = remember(sessions, sessionId) { sessions.firstOrNull { it.id == sessionId } }
     if (session == null) {
@@ -121,8 +124,12 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                         sets.forEachIndexed { i, s ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Set ${i + 1} (${s.setType})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val trackingType = TrackingType.fromNameSafe(
+                                    exerciseById[we.exerciseId]?.trackingType ?: "WEIGHT_AND_REPS"
+                                )
+                                val performance = formatHistorySet(s, trackingType, prefs.weightUnit)
                                 Text(
-                                    "${FitnessCalculators.formatWeight(s.weightKg, prefs.weightUnit)} × ${s.reps}" + if (s.isPr) " ★ PR" else "",
+                                    performance + if (s.isPr) " ★ PR" else "",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (s.isPr) EmeraldPr else MaterialTheme.colorScheme.onSurface
                                 )
@@ -149,5 +156,31 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
             },
             dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
         )
+    }
+}
+
+
+private fun formatHistorySet(
+    set: com.example.data.local.WorkoutSetEntity,
+    trackingType: TrackingType,
+    weightUnit: com.example.domain.WeightUnit
+): String {
+    val weight = FitnessCalculators.formatWeight(set.weightKg, weightUnit)
+    val duration = FitnessCalculators.formatDurationShort(set.durationSeconds.toLong())
+    val distanceKm = set.distanceMeters / 1000.0
+    val distance = if (distanceKm >= 1.0) {
+        String.format(Locale.US, "%.2f km", distanceKm)
+    } else {
+        String.format(Locale.US, "%.0f m", set.distanceMeters)
+    }
+    return when (trackingType) {
+        TrackingType.WEIGHT_AND_REPS -> "$weight × ${set.reps}"
+        TrackingType.REPS_ONLY -> "${set.reps} reps"
+        TrackingType.BODYWEIGHT -> "Bodyweight × ${set.reps}"
+        TrackingType.ASSISTED_BODYWEIGHT -> "Assisted ($weight) × ${set.reps}"
+        TrackingType.DURATION -> duration
+        TrackingType.DISTANCE -> distance
+        TrackingType.WEIGHT_AND_DURATION -> "$weight × $duration"
+        TrackingType.CARDIO -> listOf(duration, distance).filter { it.isNotBlank() }.joinToString(" • ")
     }
 }
