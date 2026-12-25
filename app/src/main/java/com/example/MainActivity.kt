@@ -174,6 +174,7 @@ private fun IronLogApp(
                         activeWorkout?.restTimerExerciseName?.ifBlank { "next set" } ?: "next set"
                     )
                 }
+                vm.clearRestTimer()
                 break
             }
             delay(1000L)
