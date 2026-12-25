@@ -77,14 +77,20 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     val pausedLive = w.pausedAccumulatedMs + if (w.isPaused && w.lastPausedAtMs > 0L) (nowMs - w.lastPausedAtMs) else 0L
     val elapsedSec = ((nowMs - w.startedAtMs - pausedLive) / 1000L).coerceAtLeast(0L)
     val completedSets = remember(allSets) { allSets.filter { it.isCompleted } }
+    val weightedExerciseIds = remember(exercises) {
+        exercises.filter { TrackingType.fromNameSafe(it.trackingType) == TrackingType.WEIGHT_AND_REPS }
+            .map { it.id }.toSet()
+    }
     val supersetGroups = remember(exercises) { exercises.mapNotNull { it.supersetGroupId }.distinct().sorted() }
     val nextSupersetGroupId = remember(supersetGroups) {
         var index = 1
         while ("SS$index" in supersetGroups) index++
         "SS$index"
     }
-    val totalVolumeKg = remember(completedSets) {
-        completedSets.filter { it.setType != "WARMUP" }.sumOf { it.weightKg * it.reps }
+    val totalVolumeKg = remember(completedSets, weightedExerciseIds) {
+        completedSets.filter {
+            it.activeExerciseId in weightedExerciseIds && it.setType != "WARMUP"
+        }.sumOf { it.weightKg * it.reps }
     }
 
     Scaffold(
