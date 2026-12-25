@@ -72,6 +72,13 @@ fun RoutineEditorScreen(
     var pickerSearch by remember { mutableStateOf("") }
     var pickerSelected by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    val supersetGroups = remember(items) { items.mapNotNull { it.supersetGroupId }.distinct().sorted() }
+    val nextSupersetGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("SS$index" in supersetGroups) index++
+        "SS$index"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -233,15 +240,33 @@ fun RoutineEditorScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        // Superset toggle chips
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(null to "None", "S1" to "S1", "S2" to "S2", "S3" to "S3").forEach { (gid, lbl) ->
+                        // Flexible superset assignment: create any number of groups and reuse them.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            FilterChip(
+                                selected = item.supersetGroupId == null,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = null) else it }
+                                },
+                                label = { Text("None") }
+                            )
+                            FilterChip(
+                                selected = item.supersetGroupId == nextSupersetGroupId,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = nextSupersetGroupId) else it }
+                                },
+                                label = { Text("New $nextSupersetGroupId") }
+                            )
+                            supersetGroups.filter { it != nextSupersetGroupId }.forEach { groupId ->
                                 FilterChip(
-                                    selected = item.supersetGroupId == gid,
+                                    selected = item.supersetGroupId == groupId,
                                     onClick = {
-                                        items = items.map { if (it.id == item.id) it.copy(supersetGroupId = gid) else it }
+                                        items = items.map { if (it.id == item.id) it.copy(supersetGroupId = groupId) else it }
                                     },
-                                    label = { Text(lbl) }
+                                    label = { Text(groupId) }
                                 )
                             }
                         }
