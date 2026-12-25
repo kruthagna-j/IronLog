@@ -1,0 +1,71 @@
+# IronLog — Hevy parity audit (Phase 1)
+
+**Audited revision:** `2a1699ad56439d846af0106a2428de3848ce16af`  
+**Audit scope:** Source-level inspection of the initial Android project commit.  
+**Important:** This is a source audit, not a successful build or device test. No feature below should be treated as runtime-verified until QA passes.
+
+## Project identity and stack
+
+- Native Android application using Kotlin and Jetpack Compose (not Flutter).
+- Room local database, Kotlin Flow/ViewModel, Firebase Authentication and Firestore.
+- Package ID currently `com.aistudio.ironlog.kqxvwm`.
+- Build configuration currently requests compile SDK 37 / target SDK 37.
+- Seed data contains 108 exercises and 4 program templates with 12 training-day templates.
+
+## Feature inventory
+
+| Area | Source evidence | Audit status |
+|---|---|---|
+| Main navigation / dashboard | Home, Workout, Exercises, Progress, Social tabs | Present; runtime not verified |
+| Exercise catalogue | 108 seeded exercises, custom exercise CRUD, favorites, recent/popular/custom tabs, search history | Present; library depth is far below a large commercial catalogue |
+| Anatomy and filters | Front/back anatomy selector, multiple muscles, primary/secondary/both, OR/AND, equipment filters | Present; runtime and filter edge cases unverified |
+| Multi-select | Ordered selection, reorder controls, add to active workout/new routine/existing routine | Present |
+| Exercise details | Dedicated detail screen and data fields for muscles, equipment, instructions, breathing, mistakes, alternatives | Present; media/demo coverage not established |
+| Routines | Create/edit/delete/duplicate, folders, schedule days, targets, rest, exercise ordering, superset group tags | Present; richer program/folder workflows need QA |
+| Programs | Four seeded templates | Present but small static catalogue |
+| Active workout | Empty/from-routine start, pause/resume, persistent active tables, add/remove/reorder exercises, set add/duplicate/edit/delete, set types, RPE, rest timer, finish/discard | Present; important logging gaps below |
+| Supersets | Group IDs and S1/S2/S3 assignment in routine editor; S1/S2 in active workout menu | Partial; no evidence of full giant-set/circuit workflow |
+| Tracking modes | Data model has weight/reps, reps-only, bodyweight, assisted, duration, distance, weight+duration and cardio types | Partial; active set editor visibly exposes only weight, reps and RPE fields |
+| History / PRs | Completed sessions, exercise/set history, PR entities, estimated 1RM, workout detail/edit/delete | Present; correctness needs edge-case tests |
+| Progress | Volume/consistency charts, calendar, body measurements, progress photos | Present; runtime and data correctness unverified |
+| Calculators | Plate and warm-up calculators | Present; calculator unit tests exist |
+| Social | Profiles, feed, follows, likes, comments, Firestore rules | Present in source; security and end-to-end workflows need emulator/device tests |
+| Notifications | Local notification helper, rest timer and PR notifications | Present; duplicate timer-notification path needs review |
+| Backup | JSON export/import and clear-local-data repository functions | Present; round-trip and corruption tests missing |
+| Settings | Theme, units, rest defaults, notifications and visibility preferences | Present; full settings QA missing |
+
+## Critical issues to fix before calling this a reliable Hevy replacement
+
+1. **Destructive database migration:** Room is at schema version 1 and uses `fallbackToDestructiveMigration(dropAllTables = true)`. A future schema upgrade can erase the user's local workout data. Replace this with explicit migrations and migration tests before shipping.
+2. **Authentication blocks app entry:** The root composable shows the auth screen whenever Firebase has no signed-in user. That means a fresh user cannot use the local workout tracker offline before signing in. Make local workout tracking available without an account; cloud/social features can request sign-in separately.
+3. **Tracking-mode UI mismatch:** The domain model declares duration, distance, reps-only, bodyweight, assisted bodyweight, weight+duration and cardio, but the active set row currently renders weight/reps/RPE inputs. Implement type-specific inputs and correct volume/PR calculations.
+4. **Superset depth:** Current controls assign fixed S1/S2/S3 labels. Add arbitrary group creation, grouping/ungrouping, group reorder and clear visual grouping; implement giant sets/circuits only if their behavior is fully defined and tested.
+5. **Exercise catalogue depth:** 108 seeded exercises is a useful starter catalogue, not Hevy-scale coverage. Add a normalized, maintainable exercise dataset with aliases, muscle roles, equipment, tracking type and verified media references. Do not invent exercise demonstration videos.
+6. **Timer notification duplication:** Both the root activity and active workout screen watch rest-timer completion and can notify. Consolidate notification ownership into one lifecycle-safe service/worker.
+7. **Release configuration:** The application ID is still an AI Studio-generated identifier. Release signing expects external keystore environment variables and a local upload keystore. Production package identity and secure signing must be configured before a distributable release.
+8. **Automated test coverage:** Existing tests cover fitness calculators, but do not establish end-to-end correctness for exercise filtering, multi-select, routine persistence, workout recovery, PRs, backup/restore, cloud rules or notifications.
+
+## Phase 1 exit criteria
+
+- [x] Identify actual repository and commit.
+- [x] Identify native Android/Kotlin stack.
+- [x] Inventory core screens, database, repository, ViewModel and cloud modules.
+- [x] Record implemented and partial feature areas.
+- [ ] Obtain a reproducible local build.
+- [ ] Run static analysis and existing tests.
+- [ ] Add Room migration and workflow test plan.
+- [ ] Capture reference-vs-IronLog screenshots on a real Android device.
+
+## Recommended implementation order
+
+1. Make local-first startup work without mandatory Firebase authentication.
+2. Replace destructive Room migration behavior and add migration tests.
+3. Complete tracking-type-aware set entry and calculations.
+4. Improve exercise catalogue coverage and exercise-detail media.
+5. Upgrade superset/group workflows.
+6. Audit and test history, PRs, analytics and backup/restore.
+7. Verify Firestore rules and social workflows with emulator tests.
+8. Fix notification lifecycle and release signing.
+9. Run full Android device QA and build the signed release APK.
+
+**Release rule:** Do not label IronLog complete or Hevy-equivalent based on screen presence. Require tested end-to-end workflows and verified data persistence.
