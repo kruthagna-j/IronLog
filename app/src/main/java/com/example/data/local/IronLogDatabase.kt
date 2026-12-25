@@ -44,7 +44,8 @@ abstract class IronLogDatabase : RoomDatabase() {
                     IronLogDatabase::class.java,
                     "ironlog_local.db"
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    // Never delete a user's training history automatically on schema changes.
+                    // Add an explicit Room Migration before incrementing the database version.
                     .build()
                     .also { INSTANCE = it }
             }
