@@ -114,3 +114,17 @@ Changes committed after the initial audit:
 - [ ] Verify dynamic superset creation/joining in both routine editor and active workout on device.
 - [ ] Verify exactly one rest notification and one PR notification per event.
 - [ ] Verify volume totals for weighted, bodyweight, assisted, cardio and duration exercises.
+
+## Phase 4 implementation update
+
+- Workout history detail now formats each recorded set according to its exercise tracking mode. Examples: reps-only exercises display reps instead of a misleading 0 kg × 0; cardio displays duration and distance; duration-only and distance-only exercises display their actual recorded metric.
+- Robolectric unit tests are pinned to API 35 while the application continues compiling against Android API 36. This avoids relying on an unsupported Robolectric runtime SDK level.
+- The CI failure before this change was isolated to the Robolectric example test; Kotlin compilation completed. The API 35 change is awaiting a fresh CI result.
+
+### Phase 4 validation status
+
+- [x] History set display now uses tracking mode.
+- [x] Robolectric test runtime moved to API 35.
+- [ ] Confirm the new test run passes.
+- [ ] Confirm debug APK build and artifact upload.
+- [ ] Test all history tracking modes with real saved workout data.
