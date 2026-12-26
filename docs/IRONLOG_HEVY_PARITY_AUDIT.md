@@ -128,3 +128,18 @@ Changes committed after the initial audit:
 - [ ] Confirm the new test run passes.
 - [ ] Confirm debug APK build and artifact upload.
 - [ ] Test all history tracking modes with real saved workout data.
+
+
+## Phase 5 implementation update
+
+- Added exercise-level strength progression to Progress > Overview.
+- Users can choose an exercise with completed weighted-rep sets and view its estimated 1RM trend across workout sessions.
+- Each chart point uses the best eligible set from that session and the existing Epley formula. Warm-up sets, incomplete sets, invalid rep counts, and non-weighted tracking modes are excluded.
+- The chart also displays best and latest estimated 1RM in the user's selected weight unit.
+
+### Phase 5 validation status
+
+- [x] Strength progression UI and session aggregation committed.
+- [ ] Confirm Kotlin compilation and unit tests in CI.
+- [ ] Confirm chart selection and values with real workout history on an Android device.
+- [ ] Add focused unit tests for per-session best-set aggregation and tracking-mode exclusions.
