@@ -89,7 +89,7 @@ private fun IronLogRoot() {
                     email = user?.email ?: "",
                     photoUrl = user?.photoUrl?.toString()
                 )
-                if (localMode) {
+                if (localMode && IronLogApplication.isCloudConfigured) {
                     TextButton(
                         onClick = { showSignIn = true },
                         modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 4.dp)
