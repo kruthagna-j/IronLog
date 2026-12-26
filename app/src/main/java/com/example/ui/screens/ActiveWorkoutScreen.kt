@@ -87,6 +87,11 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
         while ("SS$index" in supersetGroups) index++
         "SS$index"
     }
+    val nextCircuitGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("CIR$index" in supersetGroups) index++
+        "CIR$index"
+    }
     val totalVolumeKg = remember(completedSets, weightedExerciseIds) {
         completedSets.filter {
             it.activeExerciseId in weightedExerciseIds && it.setType != "WARMUP"
@@ -241,6 +246,7 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                             sets = exSets,
                             availableSupersetGroups = supersetGroups,
                             newSupersetGroupId = nextSupersetGroupId,
+                            newCircuitGroupId = nextCircuitGroupId,
                             unitLabel = prefs.weightUnit.label,
                             toDisplayWeight = { prefs.weightUnit.fromKg(it) },
                             fromDisplayWeight = { prefs.weightUnit.toKg(it) },
@@ -348,6 +354,7 @@ private fun ActiveExerciseCard(
     sets: List<ActiveSetEntity>,
     availableSupersetGroups: List<String>,
     newSupersetGroupId: String,
+    newCircuitGroupId: String,
     unitLabel: String,
     toDisplayWeight: (Double) -> Double,
     fromDisplayWeight: (Double) -> Double,
@@ -383,7 +390,7 @@ private fun ActiveExerciseCard(
                         Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         if (exercise.supersetGroupId != null) {
                             Surface(color = (sColor ?: MaterialTheme.colorScheme.tertiary).copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
-                                Text(exercise.supersetGroupId, style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                Text(if (exercise.supersetGroupId.startsWith("CIR")) "Circuit ${exercise.supersetGroupId.removePrefix("CIR")}" else "Superset ${exercise.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                         }
                     }
@@ -404,14 +411,18 @@ private fun ActiveExerciseCard(
                                 text = { Text("Start new superset ($newSupersetGroupId)") },
                                 onClick = { menuOpen = false; onUpdateSuperset(newSupersetGroupId) }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Start new circuit ($newCircuitGroupId)") },
+                                onClick = { menuOpen = false; onUpdateSuperset(newCircuitGroupId) }
+                            )
                             availableSupersetGroups.filter { it != exercise.supersetGroupId }.forEach { groupId ->
                                 DropdownMenuItem(
-                                    text = { Text("Join superset $groupId") },
+                                    text = { Text(if (groupId.startsWith("CIR")) "Join circuit ${groupId.removePrefix("CIR")}" else "Join superset $groupId") },
                                     onClick = { menuOpen = false; onUpdateSuperset(groupId) }
                                 )
                             }
                             if (exercise.supersetGroupId != null) {
-                                DropdownMenuItem(text = { Text("Remove from ${exercise.supersetGroupId}") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
+                                DropdownMenuItem(text = { Text("Remove from group") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
                             }
                             DropdownMenuItem(text = { Text("Rest: 60s") }, onClick = { menuOpen = false; onUpdateRest(60) })
                             DropdownMenuItem(text = { Text("Rest: 120s") }, onClick = { menuOpen = false; onUpdateRest(120) })
