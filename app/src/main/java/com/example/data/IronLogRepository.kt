@@ -460,6 +460,48 @@ class IronLogRepository(
 
     suspend fun updateActiveExercise(exercise: ActiveExerciseEntity) = activeDao.upsertExercise(exercise)
 
+    suspend fun substituteActiveExercise(activeExerciseId: String, replacement: ExerciseEntity) {
+        val current = activeDao.getActiveExercises().firstOrNull { it.id == activeExerciseId } ?: return
+        val previousSummary = previousPerformanceSummary(replacement.id, replacement.trackingType)
+        activeDao.upsertExercise(
+            current.copy(
+                exerciseId = replacement.id,
+                exerciseName = replacement.name,
+                equipment = replacement.equipment,
+                trackingType = replacement.trackingType,
+                notes = replacement.pinnedNote,
+                supersetGroupId = current.supersetGroupId
+            )
+        )
+        val existingSets = activeDao.getSetsForExercise(activeExerciseId)
+        if (existingSets.isNotEmpty()) {
+            activeDao.upsertSets(existingSets.map { set ->
+                set.copy(
+                    weightKg = 0.0,
+                    reps = 0,
+                    durationSeconds = 0,
+                    distanceMeters = 0.0,
+                    rpe = null,
+                    rir = null,
+                    isCompleted = false,
+                    isPr = false,
+                    previousSummary = previousSummary,
+                    notes = ""
+                )
+            })
+        } else {
+            activeDao.upsertSet(
+                ActiveSetEntity(
+                    id = "as_${UUID.randomUUID().toString().take(10)}",
+                    activeExerciseId = activeExerciseId,
+                    setOrder = 0,
+                    previousSummary = previousSummary,
+                    restSeconds = current.restSeconds
+                )
+            )
+        }
+    }
+
     suspend fun moveActiveExercise(exerciseId: String, direction: Int) {
         val list = activeDao.getActiveExercises().toMutableList()
         val idx = list.indexOfFirst { it.id == exerciseId }
