@@ -7,7 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -16,56 +18,64 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ActiveExerciseEntity
+import com.example.data.local.ExerciseEntity
 import com.example.data.local.ActiveSetEntity
 import com.example.domain.FitnessCalculators
+import com.example.domain.CircuitMemberRoundState
+import com.example.domain.CircuitProgressCalculator
 import com.example.domain.SetType
+import com.example.domain.TrackingType
 import com.example.ui.IronLogViewModel
 import com.example.ui.MainTab
 import com.example.ui.ModalRoute
-import com.example.ui.NotificationHelper
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.supersetColor
 import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.EmeraldPr
 import com.example.ui.theme.MetricStyle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private data class CircuitRoundProgress(
+    val groupId: String,
+    val roundsCompleted: Int,
+    val roundsTotal: Int,
+    val exercisesCompletedThisRound: Int,
+    val exerciseCount: Int,
+    val nextExerciseId: String?,
+    val nextExerciseName: String?
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     BackHandler { vm.popModal() }
-    val context = LocalContext.current
     val active by vm.activeWorkout.collectAsState()
     val exercises by vm.activeExercises.collectAsState()
     val allSets by vm.activeSets.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val livePr by vm.livePrAlert.collectAsState()
+    val exerciseLibrary by vm.exercises.collectAsState()
 
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showFinishDialog by remember { mutableStateOf(false) }
     var showTitleEdit by remember { mutableStateOf(false) }
     var titleInput by remember { mutableStateOf("") }
-    var restNotifiedForEnd by remember { mutableStateOf(0L) }
+    var replaceTarget by remember { mutableStateOf<ActiveExerciseEntity?>(null) }
+    var replaceSearch by remember { mutableStateOf("") }
+    val workoutListState = rememberLazyListState()
+    val workoutScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = System.currentTimeMillis()
             delay(1000L)
-        }
-    }
-
-    LaunchedEffect(livePr) {
-        if (livePr != null) {
-            if (prefs.restTimerAlerts) NotificationHelper.notifyPrAchieved(context, livePr!!.first, livePr!!.second)
-            delay(3500L)
-            vm.clearLivePrAlert()
         }
     }
 
@@ -85,21 +95,58 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
 
     // Rest timer alert check
     val restRemainingSec = if (w.restTimerEndMs > 0L) ((w.restTimerEndMs - nowMs) / 1000L).coerceAtLeast(0L) else 0L
-    LaunchedEffect(restRemainingSec, w.restTimerEndMs) {
-        if (w.restTimerEndMs > 0L && restRemainingSec == 0L && restNotifiedForEnd != w.restTimerEndMs) {
-            restNotifiedForEnd = w.restTimerEndMs
-            if (prefs.restTimerAlerts) {
-                NotificationHelper.notifyRestComplete(context, w.restTimerExerciseName.ifBlank { "next exercise" })
-            }
-            vm.clearRestTimer()
-        }
-    }
-
     val pausedLive = w.pausedAccumulatedMs + if (w.isPaused && w.lastPausedAtMs > 0L) (nowMs - w.lastPausedAtMs) else 0L
     val elapsedSec = ((nowMs - w.startedAtMs - pausedLive) / 1000L).coerceAtLeast(0L)
     val completedSets = remember(allSets) { allSets.filter { it.isCompleted } }
-    val totalVolumeKg = remember(completedSets) {
-        completedSets.filter { it.setType != "WARMUP" }.sumOf { it.weightKg * it.reps }
+    val weightedExerciseIds = remember(exercises) {
+        exercises.filter { TrackingType.fromNameSafe(it.trackingType) == TrackingType.WEIGHT_AND_REPS }
+            .map { it.id }.toSet()
+    }
+    val circuitRoundProgress = remember(exercises, allSets) {
+        exercises.mapNotNull { it.supersetGroupId?.takeIf { groupId -> groupId.startsWith("CIR") } }
+            .distinct()
+            .mapNotNull { groupId ->
+                val members = exercises.filter { it.supersetGroupId == groupId }
+                if (members.size < 2) return@mapNotNull null
+                val memberStates = members.map { member ->
+                    val workingSets = allSets.filter {
+                        it.activeExerciseId == member.id && it.setType != "WARMUP"
+                    }
+                    CircuitMemberRoundState(
+                        exerciseId = member.id,
+                        exerciseName = member.exerciseName,
+                        workingSetCount = workingSets.size,
+                        completedWorkingSetCount = workingSets.count { it.isCompleted }
+                    )
+                }
+                val progress = CircuitProgressCalculator.calculate(memberStates)
+                    ?: return@mapNotNull null
+                CircuitRoundProgress(
+                    groupId = groupId,
+                    roundsCompleted = progress.roundsCompleted,
+                    roundsTotal = progress.roundsTotal,
+                    exercisesCompletedThisRound = progress.exercisesCompletedThisRound,
+                    exerciseCount = progress.exerciseCount,
+                    nextExerciseId = progress.nextExerciseId,
+                    nextExerciseName = progress.nextExerciseName
+                )
+            }
+    }
+    val supersetGroups = remember(exercises) { exercises.mapNotNull { it.supersetGroupId }.distinct().sorted() }
+    val nextSupersetGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("SS$index" in supersetGroups) index++
+        "SS$index"
+    }
+    val nextCircuitGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("CIR$index" in supersetGroups) index++
+        "CIR$index"
+    }
+    val totalVolumeKg = remember(completedSets, weightedExerciseIds) {
+        completedSets.filter {
+            it.activeExerciseId in weightedExerciseIds && it.setType != "WARMUP"
+        }.sumOf { it.weightKg * it.reps }
     }
 
     Scaffold(
@@ -195,6 +242,7 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding).background(MaterialTheme.colorScheme.background)) {
             LazyColumn(
+                state = workoutListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -211,6 +259,67 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                                 Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondary)
                                 Spacer(Modifier.width(10.dp))
                                 Text("NEW PR! $exName — $detail", color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Circuit round tracker: one completed working set per member advances the round.
+                items(circuitRoundProgress, key = { it.groupId }) { circuit ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Text("Circuit ${circuit.groupId.removePrefix("CIR")}", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (circuit.roundsTotal == 0) "Add working sets" else if (circuit.roundsCompleted >= circuit.roundsTotal) "Complete" else "Round ${circuit.roundsCompleted + 1} / ${circuit.roundsTotal}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                "${circuit.exercisesCompletedThisRound} of ${circuit.exerciseCount} exercises completed in this round • ${circuit.roundsCompleted} full rounds completed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "Complete one working set for every exercise in the circuit to advance the round.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (circuit.nextExerciseId != null && circuit.nextExerciseName != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Next: ${circuit.nextExerciseName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    TextButton(onClick = {
+                                        val exerciseIndex = exercises.indexOfFirst { it.id == circuit.nextExerciseId }
+                                        if (exerciseIndex >= 0) {
+                                            workoutScope.launch {
+                                                workoutListState.animateScrollToItem(circuitRoundProgress.size + 1 + exerciseIndex)
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Rounded.SkipNext, contentDescription = null)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Go to exercise")
+                                    }
+                                }
+                            } else if (circuit.roundsTotal > 0) {
+                                Text(
+                                    "All circuit rounds are complete.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     }
@@ -248,6 +357,9 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                         ActiveExerciseCard(
                             exercise = ex,
                             sets = exSets,
+                            availableSupersetGroups = supersetGroups,
+                            newSupersetGroupId = nextSupersetGroupId,
+                            newCircuitGroupId = nextCircuitGroupId,
                             unitLabel = prefs.weightUnit.label,
                             toDisplayWeight = { prefs.weightUnit.fromKg(it) },
                             fromDisplayWeight = { prefs.weightUnit.toKg(it) },
@@ -264,6 +376,7 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                             onUpdateRest = { sec -> vm.updateActiveExercise(ex.copy(restSeconds = sec)) },
                             onStartRest = { vm.startManualRestTimer(ex.restSeconds, ex.exerciseName) },
                             onDeleteExercise = { vm.deleteActiveExercise(ex.id) },
+                            onReplaceExercise = { replaceTarget = ex; replaceSearch = "" },
                             onOpenDetail = { vm.pushModal(ModalRoute.ExerciseDetail(ex.exerciseId)) }
                         )
                     }
@@ -304,6 +417,52 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                 }
             }
         }
+    }
+
+    if (replaceTarget != null) {
+        val target = replaceTarget!!
+        val candidates = remember(exerciseLibrary, replaceSearch, target.exerciseId) {
+            exerciseLibrary.filter { it.id != target.exerciseId }
+                .filter { replaceSearch.isBlank() || it.name.contains(replaceSearch, ignoreCase = true) || it.primaryMusclesCsv.contains(replaceSearch, ignoreCase = true) }
+                .sortedBy { it.name }
+        }
+        AlertDialog(
+            onDismissRequest = { replaceTarget = null },
+            title = { Text("Replace ${target.exerciseName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choose a replacement. Existing set values and completion flags will be reset to prevent carrying numbers across different exercises.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = replaceSearch,
+                        onValueChange = { replaceSearch = it },
+                        placeholder = { Text("Search exercises or muscles") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                        itemsIndexed(candidates, key = { _, item -> item.id }) { _, item ->
+                            TextButton(
+                                onClick = {
+                                    vm.substituteActiveExercise(target.id, item)
+                                    replaceTarget = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(item.name, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${item.equipment} • ${item.primaryMusclesCsv}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (candidates.isEmpty()) {
+                            item { Text("No matching exercises.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { replaceTarget = null }) { Text("Cancel") } }
+        )
     }
 
     if (showTitleEdit) {
@@ -353,6 +512,9 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
 private fun ActiveExerciseCard(
     exercise: ActiveExerciseEntity,
     sets: List<ActiveSetEntity>,
+    availableSupersetGroups: List<String>,
+    newSupersetGroupId: String,
+    newCircuitGroupId: String,
     unitLabel: String,
     toDisplayWeight: (Double) -> Double,
     fromDisplayWeight: (Double) -> Double,
@@ -369,6 +531,7 @@ private fun ActiveExerciseCard(
     onUpdateRest: (Int) -> Unit,
     onStartRest: () -> Unit,
     onDeleteExercise: () -> Unit,
+    onReplaceExercise: () -> Unit,
     onOpenDetail: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -388,7 +551,7 @@ private fun ActiveExerciseCard(
                         Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         if (exercise.supersetGroupId != null) {
                             Surface(color = (sColor ?: MaterialTheme.colorScheme.tertiary).copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
-                                Text(exercise.supersetGroupId, style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                Text(if (exercise.supersetGroupId.startsWith("CIR")) "Circuit ${exercise.supersetGroupId.removePrefix("CIR")}" else "Superset ${exercise.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                         }
                     }
@@ -405,11 +568,26 @@ private fun ActiveExerciseCard(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (canMoveUp) DropdownMenuItem(text = { Text("Move Up") }, onClick = { menuOpen = false; onMoveUp() })
                             if (canMoveDown) DropdownMenuItem(text = { Text("Move Down") }, onClick = { menuOpen = false; onMoveDown() })
-                            DropdownMenuItem(text = { Text("Superset S1") }, onClick = { menuOpen = false; onUpdateSuperset("S1") })
-                            DropdownMenuItem(text = { Text("Superset S2") }, onClick = { menuOpen = false; onUpdateSuperset("S2") })
-                            DropdownMenuItem(text = { Text("Clear Superset") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
+                            DropdownMenuItem(
+                                text = { Text("Start new superset ($newSupersetGroupId)") },
+                                onClick = { menuOpen = false; onUpdateSuperset(newSupersetGroupId) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Start new circuit ($newCircuitGroupId)") },
+                                onClick = { menuOpen = false; onUpdateSuperset(newCircuitGroupId) }
+                            )
+                            availableSupersetGroups.filter { it != exercise.supersetGroupId }.forEach { groupId ->
+                                DropdownMenuItem(
+                                    text = { Text(if (groupId.startsWith("CIR")) "Join circuit ${groupId.removePrefix("CIR")}" else "Join superset $groupId") },
+                                    onClick = { menuOpen = false; onUpdateSuperset(groupId) }
+                                )
+                            }
+                            if (exercise.supersetGroupId != null) {
+                                DropdownMenuItem(text = { Text("Remove from group") }, onClick = { menuOpen = false; onUpdateSuperset(null) })
+                            }
                             DropdownMenuItem(text = { Text("Rest: 60s") }, onClick = { menuOpen = false; onUpdateRest(60) })
                             DropdownMenuItem(text = { Text("Rest: 120s") }, onClick = { menuOpen = false; onUpdateRest(120) })
+                            DropdownMenuItem(text = { Text("Replace Exercise") }, onClick = { menuOpen = false; onReplaceExercise() })
                             DropdownMenuItem(text = { Text("Remove Exercise", color = MaterialTheme.colorScheme.error) }, onClick = { menuOpen = false; onDeleteExercise() })
                         }
                     }
@@ -420,14 +598,49 @@ private fun ActiveExerciseCard(
                 Spacer(Modifier.height(4.dp))
                 Text(exercise.notes, style = MaterialTheme.typography.bodySmall, color = AmberWarm)
             }
+            sets.firstOrNull()?.previousSummary?.takeIf { it.isNotBlank() }?.let { previous ->
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("LAST TIME", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(previous, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
-            // Column headers
+            // Tracking-mode-aware column headers.
+            val tracking = TrackingType.fromNameSafe(exercise.trackingType)
+            val showWeight = tracking == TrackingType.WEIGHT_AND_REPS ||
+                tracking == TrackingType.ASSISTED_BODYWEIGHT ||
+                tracking == TrackingType.WEIGHT_AND_DURATION
+            val showReps = tracking == TrackingType.WEIGHT_AND_REPS ||
+                tracking == TrackingType.REPS_ONLY ||
+                tracking == TrackingType.BODYWEIGHT ||
+                tracking == TrackingType.ASSISTED_BODYWEIGHT
+            val showDuration = tracking == TrackingType.DURATION ||
+                tracking == TrackingType.WEIGHT_AND_DURATION ||
+                tracking == TrackingType.CARDIO
+            val showDistance = tracking == TrackingType.DISTANCE || tracking == TrackingType.CARDIO
+
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(unitLabel.uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("REPS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showWeight) Text(
+                    if (tracking == TrackingType.ASSISTED_BODYWEIGHT) "ASSIST" else unitLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (showReps) Text("REPS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showDuration) Text("SEC", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.85f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showDistance) Text("METERS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.9f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("RPE", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(46.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(48.dp))
             }
@@ -437,6 +650,7 @@ private fun ActiveExerciseCard(
                 ActiveSetRow(
                     index = idx + 1,
                     set = set,
+                    trackingType = exercise.trackingType,
                     toDisplayWeight = toDisplayWeight,
                     fromDisplayWeight = fromDisplayWeight,
                     onUpdate = onUpdateSet,
@@ -464,6 +678,7 @@ private fun ActiveExerciseCard(
 private fun ActiveSetRow(
     index: Int,
     set: ActiveSetEntity,
+    trackingType: String,
     toDisplayWeight: (Double) -> Double,
     fromDisplayWeight: (Double) -> Double,
     onUpdate: (ActiveSetEntity) -> Unit,
@@ -478,6 +693,24 @@ private fun ActiveSetRow(
     var repsText by remember(set.id, set.reps) {
         mutableStateOf(if (set.reps <= 0) "" else set.reps.toString())
     }
+    var durationText by remember(set.id, set.durationSeconds) {
+        mutableStateOf(if (set.durationSeconds <= 0) "" else set.durationSeconds.toString())
+    }
+    var distanceText by remember(set.id, set.distanceMeters) {
+        mutableStateOf(if (set.distanceMeters <= 0.0) "" else String.format(java.util.Locale.US, "%.2f", set.distanceMeters))
+    }
+    val tracking = TrackingType.fromNameSafe(trackingType)
+    val showWeight = tracking == TrackingType.WEIGHT_AND_REPS ||
+        tracking == TrackingType.ASSISTED_BODYWEIGHT ||
+        tracking == TrackingType.WEIGHT_AND_DURATION
+    val showReps = tracking == TrackingType.WEIGHT_AND_REPS ||
+        tracking == TrackingType.REPS_ONLY ||
+        tracking == TrackingType.BODYWEIGHT ||
+        tracking == TrackingType.ASSISTED_BODYWEIGHT
+    val showDuration = tracking == TrackingType.DURATION ||
+        tracking == TrackingType.WEIGHT_AND_DURATION ||
+        tracking == TrackingType.CARDIO
+    val showDistance = tracking == TrackingType.DISTANCE || tracking == TrackingType.CARDIO
     var rpeText by remember(set.id, set.rpe) {
         mutableStateOf(set.rpe?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
     }
@@ -529,32 +762,62 @@ private fun ActiveSetRow(
             }
         }
 
-        // Weight input
-        OutlinedTextField(
-            value = weightText,
-            onValueChange = { v ->
-                weightText = v
-                val d = v.toDoubleOrNull() ?: 0.0
-                onUpdate(set.copy(weightKg = fromDisplayWeight(d.coerceAtLeast(0.0))))
-            },
-            placeholder = { Text("0") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.weight(1f)
-        )
+        if (showWeight) {
+            OutlinedTextField(
+                value = weightText,
+                onValueChange = { v ->
+                    weightText = v
+                    val d = v.toDoubleOrNull() ?: 0.0
+                    onUpdate(set.copy(weightKg = fromDisplayWeight(d.coerceAtLeast(0.0))))
+                },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-        // Reps input
-        OutlinedTextField(
-            value = repsText,
-            onValueChange = { v ->
-                repsText = v
-                onUpdate(set.copy(reps = v.toIntOrNull()?.coerceIn(0, 999) ?: 0))
-            },
-            placeholder = { Text("0") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(0.85f)
-        )
+        if (showReps) {
+            OutlinedTextField(
+                value = repsText,
+                onValueChange = { v ->
+                    repsText = v
+                    onUpdate(set.copy(reps = v.toIntOrNull()?.coerceIn(0, 999) ?: 0))
+                },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.85f)
+            )
+        }
+
+        if (showDuration) {
+            OutlinedTextField(
+                value = durationText,
+                onValueChange = { v ->
+                    durationText = v
+                    onUpdate(set.copy(durationSeconds = v.toIntOrNull()?.coerceIn(0, 86400) ?: 0))
+                },
+                placeholder = { Text("sec") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.85f)
+            )
+        }
+
+        if (showDistance) {
+            OutlinedTextField(
+                value = distanceText,
+                onValueChange = { v ->
+                    distanceText = v
+                    onUpdate(set.copy(distanceMeters = (v.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 1_000_000.0)))
+                },
+                placeholder = { Text("m") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(0.9f)
+            )
+        }
 
         // RPE input
         OutlinedTextField(

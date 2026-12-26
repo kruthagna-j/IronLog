@@ -501,16 +501,49 @@ class IronLogViewModel(
         viewModelScope.launch {
             val nowDone = !set.isCompleted
             var isPr = false
-            if (nowDone && set.setType != "WARMUP" && set.weightKg > 0.0 && set.reps > 0) {
-                isPr = repo.checkLivePr(exercise.exerciseId, set.weightKg, set.reps)
+            if (nowDone && set.setType != "WARMUP" && set.reps > 0) {
+                isPr = repo.checkLivePr(exercise.exerciseId, set.weightKg, set.reps, exercise.trackingType)
                 if (isPr) {
-                    val label = "${FitnessCalculators.formatWeight(set.weightKg, prefs.value.weightUnit)} × ${set.reps}"
+                    val label = if (TrackingType.fromNameSafe(exercise.trackingType) == TrackingType.WEIGHT_AND_REPS) {
+                        "${FitnessCalculators.formatWeight(set.weightKg, prefs.value.weightUnit)} × ${set.reps}"
+                    } else {
+                        "${set.reps} reps"
+                    }
                     _livePrAlert.value = exercise.exerciseName to label
                 }
             }
-            repo.updateActiveSet(set.copy(isCompleted = nowDone, isPr = isPr))
+            val updatedSet = set.copy(isCompleted = nowDone, isPr = isPr)
+            repo.updateActiveSet(updatedSet)
             if (nowDone && prefs.value.autoStartRestTimer && set.restSeconds > 0) {
-                repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                val groupId = exercise.supersetGroupId
+                if (groupId?.startsWith("CIR") == true) {
+                    val members = activeExercises.value.filter { it.supersetGroupId == groupId }
+                    if (members.size >= 2) {
+                        val currentSets = activeSets.value
+                        val projectedSets = currentSets.map { if (it.id == updatedSet.id) updatedSet else it }
+                        fun snapshot(member: ActiveExerciseEntity, sets: List<ActiveSetEntity>) =
+                            CircuitMemberRoundState(
+                                exerciseId = member.id,
+                                exerciseName = member.exerciseName,
+                                workingSetCount = sets.count {
+                                    it.activeExerciseId == member.id && it.setType != "WARMUP"
+                                },
+                                completedWorkingSetCount = sets.count {
+                                    it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted
+                                }
+                            )
+                        val before = members.map { snapshot(it, currentSets) }
+                        val after = members.map { snapshot(it, projectedSets) }
+                        if (CircuitProgressCalculator.didCompleteRound(before, after)) {
+                            val roundNumber = CircuitProgressCalculator.calculate(after)?.roundsCompleted ?: 0
+                            repo.startRestTimer(set.restSeconds, "Circuit ${groupId.removePrefix("CIR")} • Round $roundNumber")
+                        }
+                    } else {
+                        repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                    }
+                } else {
+                    repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                }
             }
         }
     }
@@ -525,6 +558,13 @@ class IronLogViewModel(
 
     fun updateActiveExercise(exercise: ActiveExerciseEntity) {
         viewModelScope.launch { repo.updateActiveExercise(exercise) }
+    }
+
+    fun substituteActiveExercise(activeExerciseId: String, replacement: ExerciseEntity) {
+        viewModelScope.launch {
+            repo.substituteActiveExercise(activeExerciseId, replacement)
+            _statusMessage.value = "Exercise replaced with ${replacement.name}; previous set entries were reset safely"
+        }
     }
 
     fun moveActiveExercise(id: String, dir: Int) {
@@ -574,6 +614,20 @@ class IronLogViewModel(
             repo.deleteSession(sessionId)
             popModal()
             _statusMessage.value = "Workout deleted"
+        }
+    }
+
+    fun updateHistorySet(set: WorkoutSetEntity) {
+        viewModelScope.launch {
+            repo.updateHistorySet(set)
+            _statusMessage.value = "Set updated and workout stats recalculated"
+        }
+    }
+
+    fun deleteHistorySet(set: WorkoutSetEntity) {
+        viewModelScope.launch {
+            repo.deleteHistorySet(set.id, set.workoutExerciseId)
+            _statusMessage.value = "Set deleted and workout stats recalculated"
         }
     }
 
@@ -750,7 +804,21 @@ class IronLogViewModel(
 
     fun exportBackup() {
         viewModelScope.launch {
-            val json = repo.exportBackupJson(routines.value, routineExercises.value, sessions.value, measurements.value)
+            val json = repo.exportBackupJson(
+                routines = routines.value,
+                routineExercises = routineExercises.value,
+                sessions = sessions.value,
+                workoutExercises = workoutExercises.value,
+                workoutSets = workoutSets.value,
+                personalRecords = personalRecords.value,
+                measurements = measurements.value,
+                folders = folders.value,
+                customExercises = exercises.value.filter { it.isCustom },
+                photos = photos.value,
+                activeWorkout = activeWorkout.value,
+                activeExercises = activeExercises.value,
+                activeSets = activeSets.value
+            )
             _backupExportJson.value = json
         }
     }

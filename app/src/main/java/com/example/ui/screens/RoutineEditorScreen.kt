@@ -71,6 +71,20 @@ fun RoutineEditorScreen(
     var showPicker by remember { mutableStateOf(false) }
     var pickerSearch by remember { mutableStateOf("") }
     var pickerSelected by remember { mutableStateOf<List<String>>(emptyList()) }
+    var replaceRoutineItem by remember { mutableStateOf<RoutineExerciseEntity?>(null) }
+    var replaceSearch by remember { mutableStateOf("") }
+
+    val supersetGroups = remember(items) { items.mapNotNull { it.supersetGroupId }.distinct().sorted() }
+    val nextSupersetGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("SS$index" in supersetGroups) index++
+        "SS$index"
+    }
+    val nextCircuitGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("CIR$index" in supersetGroups) index++
+        "CIR$index"
+    }
 
     Scaffold(
         topBar = {
@@ -179,7 +193,7 @@ fun RoutineEditorScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${idx + 1}. ${ex?.name ?: item.exerciseId}", style = MaterialTheme.typography.titleMedium)
                                 if (item.supersetGroupId != null) {
-                                    Text("Superset ${item.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.primary)
+                                    Text(if (item.supersetGroupId.startsWith("CIR")) "Circuit ${item.supersetGroupId.removePrefix("CIR")}" else "Superset ${item.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Row {
@@ -195,6 +209,9 @@ fun RoutineEditorScreen(
                                     m.add(idx + 1, moved)
                                     items = m
                                 }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
+                                IconButton(onClick = { replaceRoutineItem = item; replaceSearch = "" }) {
+                                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Replace exercise")
+                                }
                                 IconButton(onClick = { items = items.filterNot { it.id == item.id } }) {
                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                                 }
@@ -233,15 +250,40 @@ fun RoutineEditorScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        // Superset toggle chips
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(null to "None", "S1" to "S1", "S2" to "S2", "S3" to "S3").forEach { (gid, lbl) ->
+                        // Flexible superset assignment: create any number of groups and reuse them.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            FilterChip(
+                                selected = item.supersetGroupId == null,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = null) else it }
+                                },
+                                label = { Text("None") }
+                            )
+                            FilterChip(
+                                selected = item.supersetGroupId == nextSupersetGroupId,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = nextSupersetGroupId) else it }
+                                },
+                                label = { Text("New $nextSupersetGroupId") }
+                            )
+                            FilterChip(
+                                selected = item.supersetGroupId == nextCircuitGroupId,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = nextCircuitGroupId) else it }
+                                },
+                                label = { Text("New Circuit") }
+                            )
+                            supersetGroups.filter { it != nextSupersetGroupId }.forEach { groupId ->
                                 FilterChip(
-                                    selected = item.supersetGroupId == gid,
+                                    selected = item.supersetGroupId == groupId,
                                     onClick = {
-                                        items = items.map { if (it.id == item.id) it.copy(supersetGroupId = gid) else it }
+                                        items = items.map { if (it.id == item.id) it.copy(supersetGroupId = groupId) else it }
                                     },
-                                    label = { Text(lbl) }
+                                    label = { Text(if (groupId.startsWith("CIR")) "Circuit ${groupId.removePrefix("CIR")}" else groupId) }
                                 )
                             }
                         }
@@ -249,6 +291,58 @@ fun RoutineEditorScreen(
                 }
             }
         }
+    }
+
+    if (replaceRoutineItem != null) {
+        val target = replaceRoutineItem!!
+        val candidates = remember(allExercises, replaceSearch, target.exerciseId) {
+            allExercises.filter { it.id != target.exerciseId }
+                .filter {
+                    replaceSearch.isBlank() ||
+                        it.name.contains(replaceSearch, ignoreCase = true) ||
+                        it.primaryMusclesCsv.contains(replaceSearch, ignoreCase = true) ||
+                        it.secondaryMusclesCsv.contains(replaceSearch, ignoreCase = true)
+                }
+                .sortedBy { it.name }
+        }
+        AlertDialog(
+            onDismissRequest = { replaceRoutineItem = null },
+            title = { Text("Replace ${exMap[target.exerciseId]?.name ?: "exercise"}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = replaceSearch,
+                        onValueChange = { replaceSearch = it },
+                        placeholder = { Text("Search exercises or muscles") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
+                        itemsIndexed(candidates, key = { _, e -> e.id }) { _, candidate ->
+                            TextButton(
+                                onClick = {
+                                    items = items.map { row ->
+                                        if (row.id == target.id) row.copy(exerciseId = candidate.id) else row
+                                    }
+                                    replaceRoutineItem = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(candidate.name, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${candidate.equipment} • ${candidate.primaryMusclesCsv}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (candidates.isEmpty()) {
+                            item { Text("No matching exercises.", modifier = Modifier.padding(12.dp)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { replaceRoutineItem = null }) { Text("Cancel") } }
+        )
     }
 
     if (showPicker) {

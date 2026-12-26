@@ -51,6 +51,7 @@ fun ProgressTabScreen(vm: IronLogViewModel) {
     val prs by vm.personalRecords.collectAsState()
     val measurements by vm.measurements.collectAsState()
     val photos by vm.photos.collectAsState()
+    val exercises by vm.exercises.collectAsState()
 
     var activeSubTab by remember { mutableIntStateOf(0) }
     var historyQuery by remember { mutableStateOf("") }
@@ -58,6 +59,8 @@ fun ProgressTabScreen(vm: IronLogViewModel) {
     var selectedMetric by remember { mutableStateOf(BodyMetricType.BODY_WEIGHT) }
     var selectedPhotoCategory by remember { mutableStateOf(PhotoCategory.FRONT) }
     var prFilterMode by remember { mutableStateOf("ALL") } // ALL, ACTUAL, ESTIMATED
+    var selectedStrengthExerciseId by remember { mutableStateOf<String?>(null) }
+    var strengthExerciseMenuExpanded by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -106,6 +109,41 @@ fun ProgressTabScreen(vm: IronLogViewModel) {
         }
         counts.entries.sortedByDescending { it.value }.take(6).map { it.key to it.value.toDouble() }
     }
+
+    // Strength progression uses completed, non-warmup weighted sets only.
+    val exerciseById = remember(exercises) { exercises.associateBy { it.id } }
+    val completedSetsByWorkoutExercise = remember(workoutSets) { workoutSets.groupBy { it.workoutExerciseId } }
+    val strengthExerciseOptions = remember(workoutExercises, completedSetsByWorkoutExercise, exerciseById) {
+        workoutExercises.mapNotNull { workoutExercise ->
+            val exercise = exerciseById[workoutExercise.exerciseId] ?: return@mapNotNull null
+            if (TrackingType.fromNameSafe(exercise.trackingType) != TrackingType.WEIGHT_AND_REPS) return@mapNotNull null
+            val hasEligibleSet = completedSetsByWorkoutExercise[workoutExercise.id].orEmpty().any {
+                it.isCompleted && it.setType != "WARMUP" && it.weightKg > 0.0 && it.reps in 1..30
+            }
+            if (hasEligibleSet) exercise else null
+        }.distinctBy { it.id }.sortedBy { it.name }
+    }
+    LaunchedEffect(strengthExerciseOptions) {
+        if (selectedStrengthExerciseId == null || strengthExerciseOptions.none { it.id == selectedStrengthExerciseId }) {
+            selectedStrengthExerciseId = strengthExerciseOptions.firstOrNull()?.id
+        }
+    }
+    val selectedStrengthExercise = strengthExerciseOptions.firstOrNull { it.id == selectedStrengthExerciseId }
+    val strengthProgressionPoints = remember(selectedStrengthExerciseId, workoutExercises, completedSetsByWorkoutExercise, sessions) {
+        val rowsBySession = workoutExercises.filter { it.exerciseId == selectedStrengthExerciseId }.groupBy { it.sessionId }
+        sessions.sortedBy { it.finishedAtMs }.mapNotNull { session ->
+            val bestEstimate = rowsBySession[session.id].orEmpty()
+                .flatMap { row ->
+                    completedSetsByWorkoutExercise[row.id].orEmpty().filter {
+                        it.isCompleted && it.setType != "WARMUP" && it.weightKg > 0.0 && it.reps in 1..30
+                    }
+                }
+                .maxOfOrNull { FitnessCalculators.estimateOneRepMax(it.weightKg, it.reps) }
+            bestEstimate?.let { SimpleDateFormat("M/d", Locale.US).format(Date(session.finishedAtMs)) to it }
+        }
+    }
+    val strengthBestEstimate = strengthProgressionPoints.maxOfOrNull { it.second } ?: 0.0
+    val strengthLatestEstimate = strengthProgressionPoints.lastOrNull()?.second ?: 0.0
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Header + Sub-tabs
@@ -184,6 +222,80 @@ fun ProgressTabScreen(vm: IronLogViewModel) {
                                 title = "No analytics yet",
                                 description = "All charts and muscle volume breakdowns are calculated strictly from your real completed workouts."
                             )
+                        }
+                    }
+
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Exercise Strength Progress", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Estimated 1RM from your best completed weighted set in each workout. Warm-ups and non-weighted tracking modes are excluded.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { strengthExerciseMenuExpanded = true },
+                                        enabled = strengthExerciseOptions.isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(selectedStrengthExercise?.name ?: "No weighted exercises logged", modifier = Modifier.weight(1f), maxLines = 1)
+                                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Choose exercise")
+                                    }
+                                    DropdownMenu(expanded = strengthExerciseMenuExpanded, onDismissRequest = { strengthExerciseMenuExpanded = false }) {
+                                        strengthExerciseOptions.forEach { exercise ->
+                                            DropdownMenuItem(
+                                                text = { Text(exercise.name) },
+                                                onClick = {
+                                                    selectedStrengthExerciseId = exercise.id
+                                                    strengthExerciseMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (selectedStrengthExercise != null && strengthProgressionPoints.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        MetricStatCard(
+                                            "Best estimated 1RM",
+                                            FitnessCalculators.formatWeight(strengthBestEstimate, prefs.weightUnit),
+                                            EmeraldPr,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        MetricStatCard(
+                                            "Latest estimated 1RM",
+                                            FitnessCalculators.formatWeight(strengthLatestEstimate, prefs.weightUnit),
+                                            MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    LineProgressionChart(
+                                        title = "Estimated 1RM Trend",
+                                        points = strengthProgressionPoints.map { it.first to prefs.weightUnit.fromKg(it.second) },
+                                        lineColor = EmeraldPr,
+                                        unitLabel = prefs.weightUnit.label
+                                    )
+                                    Text(
+                                        "${strengthProgressionPoints.size} workouts recorded",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        if (strengthExerciseOptions.isEmpty())
+                                            "Log completed weighted sets (for example, 40 kg × 8 reps) to unlock exercise strength trends."
+                                        else
+                                            "Complete another workout with this exercise to build its strength trend.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }

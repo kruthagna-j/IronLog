@@ -164,11 +164,17 @@ interface HistoryDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: String): WorkoutSessionEntity?
 
+    @Query("SELECT * FROM workout_sessions ORDER BY finishedAtMs ASC")
+    suspend fun getAllSessions(): List<WorkoutSessionEntity>
+
     @Query("SELECT * FROM workout_exercises ORDER BY orderIndex ASC")
     fun observeAllWorkoutExercises(): Flow<List<WorkoutExerciseEntity>>
 
     @Query("SELECT * FROM workout_exercises WHERE sessionId = :sessionId ORDER BY orderIndex ASC")
     suspend fun getExercisesForSession(sessionId: String): List<WorkoutExerciseEntity>
+
+    @Query("SELECT * FROM workout_exercises ORDER BY orderIndex ASC")
+    suspend fun getAllWorkoutExercises(): List<WorkoutExerciseEntity>
 
     @Query("SELECT * FROM workout_exercises WHERE exerciseId = :exerciseId ORDER BY orderIndex ASC")
     fun observeHistoryForExercise(exerciseId: String): Flow<List<WorkoutExerciseEntity>>
@@ -179,6 +185,9 @@ interface HistoryDao {
     @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :weId ORDER BY setOrder ASC")
     suspend fun getSetsForWorkoutExercise(weId: String): List<WorkoutSetEntity>
 
+    @Query("SELECT * FROM workout_sets ORDER BY setOrder ASC")
+    suspend fun getAllWorkoutSets(): List<WorkoutSetEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: WorkoutSessionEntity)
 
@@ -187,6 +196,12 @@ interface HistoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWorkoutSets(items: List<WorkoutSetEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWorkoutSet(item: WorkoutSetEntity)
+
+    @Query("DELETE FROM workout_sets WHERE id = :setId")
+    suspend fun deleteWorkoutSet(setId: String)
 
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
@@ -199,6 +214,12 @@ interface HistoryDao {
 
     @Query("SELECT * FROM personal_records WHERE exerciseId = :exerciseId")
     suspend fun getPrsForExercise(exerciseId: String): List<PersonalRecordEntity>
+
+    @Query("SELECT * FROM personal_records")
+    suspend fun getAllPersonalRecords(): List<PersonalRecordEntity>
+
+    @Query("DELETE FROM personal_records WHERE exerciseId = :exerciseId")
+    suspend fun deletePrsForExercise(exerciseId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPersonalRecord(pr: PersonalRecordEntity)
