@@ -50,6 +50,7 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
     var editNotes by remember(session) { mutableStateOf(session.notes) }
     var editingSet by remember { mutableStateOf<WorkoutSetEntity?>(null) }
     var deleteSetCandidate by remember { mutableStateOf<WorkoutSetEntity?>(null) }
+    var confirmDeleteWorkout by remember { mutableStateOf(false) }
     var editSetWeight by remember { mutableStateOf("") }
     var editSetReps by remember { mutableStateOf("") }
     var editSetDuration by remember { mutableStateOf("") }
@@ -75,7 +76,7 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                         val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, txt) }
                         context.startActivity(Intent.createChooser(intent, "Share Workout"))
                     }) { Icon(Icons.Rounded.Share, contentDescription = "Share") }
-                    IconButton(onClick = { vm.deleteSession(session.id) }) {
+                    IconButton(onClick = { confirmDeleteWorkout = true }) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -188,6 +189,24 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                 }
             }
         }
+    }
+
+    if (confirmDeleteWorkout) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteWorkout = false },
+            title = { Text("Delete workout permanently?") },
+            text = { Text("This removes the workout, its exercises and sets. Personal records affected by this workout will be recalculated from your remaining history.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteSession(session.id)
+                        confirmDeleteWorkout = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete workout") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteWorkout = false }) { Text("Cancel") } }
+        )
     }
 
     val activeSetEditor = editingSet
