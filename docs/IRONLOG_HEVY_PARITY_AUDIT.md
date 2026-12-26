@@ -223,11 +223,13 @@ Changes committed after the initial audit:
 - Added guided next-exercise navigation to each active circuit tracker.
 - The tracker identifies the next circuit member that has not completed a working set in the current round and exposes a **Go to exercise** action.
 - Selecting the action smoothly scrolls the active workout list to that exercise. When every member has completed the configured rounds, the tracker reports that the circuit is complete.
-- This is guided navigation, not forced sequencing: users can still train in any order, edit groups, or skip exercises. Automatic between-round rest sequencing is still not implemented.
+- This is guided navigation, not forced sequencing: users can still train in any order, edit groups, or skip exercises.
+- Auto-rest behavior now respects circuit rounds: completing an individual circuit exercise does not start rest immediately; rest starts when every circuit member has completed a working set for the round. Non-circuit exercises retain the existing per-set auto-rest behavior.
 
 ### Phase 10 validation status
 
 - [x] Guided next-exercise target is derived from saved active-set completion state.
 - [x] Scroll navigation added without a database schema change.
+- [x] Circuit auto-rest now starts at completed round boundaries instead of after every circuit exercise set.
 - [ ] Confirm Kotlin compilation and unit tests in CI.
-- [ ] Device-test multiple circuits, non-contiguous circuit members, deleted/replaced members, unequal set counts, and completed circuits.
+- [ ] Device-test multiple circuits, non-contiguous circuit members, deleted/replaced members, unequal set counts, completed circuits, and circuit auto-rest timing.
