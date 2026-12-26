@@ -143,3 +143,22 @@ Changes committed after the initial audit:
 - [ ] Confirm Kotlin compilation and unit tests in CI.
 - [ ] Confirm chart selection and values with real workout history on an Android device.
 - [ ] Add focused unit tests for per-session best-set aggregation and tracking-mode exclusions.
+
+
+## Phase 6 implementation update
+
+- Added edit and delete actions to each completed workout set in Session Detail.
+- Set editor fields follow the exercise tracking mode: weight/reps, reps-only, bodyweight, assisted bodyweight, duration, distance, weight/duration, or cardio.
+- RPE, RIR, and set notes can be edited; weight input and display respect the selected kg/lb preference.
+- Editing or deleting a set recalculates the parent workout's completed set count, rep count, and weighted volume.
+- Personal records for the affected exercise are rebuilt chronologically from the complete remaining workout history. This avoids retaining PRs that were invalidated by editing or deleting their source set.
+- Deleting a completed workout also rebuilds PR history for every exercise that was in that workout, so later records do not remain incorrectly attributed.
+- Existing workout title/notes editing and repeat-workout behavior remain available.
+
+### Phase 6 validation status
+
+- [x] Per-set edit/delete UI and repository operations committed.
+- [x] Workout totals recalculated after set changes.
+- [x] Affected exercise PR histories rebuilt after set changes and workout deletion.
+- [ ] Confirm Kotlin compilation and unit tests in CI.
+- [ ] Exercise all tracking modes, delete-last-set behavior, and PR invalidation on an Android device.
