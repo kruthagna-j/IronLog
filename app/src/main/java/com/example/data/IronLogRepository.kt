@@ -2,6 +2,7 @@ package com.example.data
 
 import com.example.data.local.*
 import com.example.data.remote.CloudRepository
+import androidx.room.withTransaction
 import com.example.domain.FitnessCalculators
 import com.example.domain.RecordType
 import com.example.domain.TrackingType
@@ -697,6 +698,147 @@ class IronLogRepository(
     suspend fun deleteSession(sessionId: String) {
         historyDao.deletePrsForSession(sessionId)
         historyDao.deleteSession(sessionId)
+    }
+
+    suspend fun updateHistorySet(updatedSet: WorkoutSetEntity) {
+        db.withTransaction {
+            val owner = historyDao.getAllWorkoutExercises().firstOrNull { it.id == updatedSet.workoutExerciseId }
+                ?: return@withTransaction
+            historyDao.upsertWorkoutSet(updatedSet.copy(
+                weightKg = updatedSet.weightKg.coerceAtLeast(0.0),
+                reps = updatedSet.reps.coerceAtLeast(0),
+                durationSeconds = updatedSet.durationSeconds.coerceAtLeast(0),
+                distanceMeters = updatedSet.distanceMeters.coerceAtLeast(0.0),
+                rpe = updatedSet.rpe?.coerceIn(1.0, 10.0),
+                rir = updatedSet.rir?.coerceIn(0, 10)
+            ))
+            recalculateSessionTotals(owner.sessionId)
+            rebuildExerciseRecords(owner.exerciseId)
+        }
+    }
+
+    suspend fun deleteHistorySet(setId: String, workoutExerciseId: String) {
+        db.withTransaction {
+            val owner = historyDao.getAllWorkoutExercises().firstOrNull { it.id == workoutExerciseId }
+                ?: return@withTransaction
+            historyDao.deleteWorkoutSet(setId)
+            recalculateSessionTotals(owner.sessionId)
+            rebuildExerciseRecords(owner.exerciseId)
+        }
+    }
+
+    private suspend fun recalculateSessionTotals(sessionId: String) {
+        val session = historyDao.getSessionById(sessionId) ?: return
+        val rows = historyDao.getExercisesForSession(sessionId)
+        var totalSets = 0
+        var totalReps = 0
+        var totalVolumeKg = 0.0
+        rows.forEach { row ->
+            val tracking = TrackingType.fromNameSafe(exerciseDao.getExerciseById(row.exerciseId)?.trackingType ?: "WEIGHT_AND_REPS")
+            val sets = historyDao.getSetsForWorkoutExercise(row.id).filter { it.isCompleted }
+            totalSets += sets.size
+            totalReps += sets.sumOf { it.reps.coerceAtLeast(0) }
+            if (tracking == TrackingType.WEIGHT_AND_REPS) {
+                totalVolumeKg += sets.filter { it.setType != "WARMUP" }
+                    .sumOf { it.weightKg.coerceAtLeast(0.0) * it.reps.coerceAtLeast(0) }
+            }
+        }
+        historyDao.upsertSession(
+            session.copy(totalSets = totalSets, totalReps = totalReps, totalVolumeKg = totalVolumeKg)
+        )
+    }
+
+    private suspend fun rebuildExerciseRecords(exerciseId: String) {
+        val exercise = exerciseDao.getExerciseById(exerciseId) ?: return
+        val tracking = TrackingType.fromNameSafe(exercise.trackingType)
+        val supportsLoadRecords = tracking == TrackingType.WEIGHT_AND_REPS
+        val supportsRepRecords = supportsLoadRecords || tracking == TrackingType.REPS_ONLY ||
+            tracking == TrackingType.BODYWEIGHT || tracking == TrackingType.ASSISTED_BODYWEIGHT
+        val rows = historyDao.getAllWorkoutExercises().filter { it.exerciseId == exerciseId }
+        val sessionsById = historyDao.getAllSessions().associateBy { it.id }
+        val allSetsByExerciseRow = historyDao.getAllWorkoutSets().groupBy { it.workoutExerciseId }
+        historyDao.deletePrsForExercise(exerciseId)
+
+        var bestWeight = 0.0
+        var bestReps = 0
+        var bestSetVolume = 0.0
+        var bestSessionVolume = 0.0
+        var bestOneRepMax = 0.0
+        val rebuiltSets = mutableListOf<WorkoutSetEntity>()
+        val rebuiltRecords = mutableListOf<PersonalRecordEntity>()
+
+        fun addRecord(
+            row: WorkoutExerciseEntity,
+            session: WorkoutSessionEntity,
+            type: RecordType,
+            value: Double,
+            secondary: Double = 0.0
+        ) {
+            rebuiltRecords.add(
+                PersonalRecordEntity(
+                    id = "pr_${UUID.randomUUID().toString().take(10)}",
+                    exerciseId = exerciseId,
+                    exerciseName = row.exerciseName,
+                    recordType = type.name,
+                    value = value,
+                    secondaryValue = secondary,
+                    isEstimated = type.isEstimated,
+                    workoutSessionId = session.id,
+                    achievedAtMs = session.finishedAtMs
+                )
+            )
+        }
+
+        rows.sortedWith(compareBy<WorkoutExerciseEntity> { sessionsById[it.sessionId]?.finishedAtMs ?: Long.MAX_VALUE }
+            .thenBy { it.orderIndex }).forEach { row ->
+            val session = sessionsById[row.sessionId] ?: return@forEach
+            var sessionVolume = 0.0
+            allSetsByExerciseRow[row.id].orEmpty().sortedBy { it.setOrder }.forEach { set ->
+                var isPr = false
+                if (set.isCompleted && set.setType != "WARMUP") {
+                    val weight = set.weightKg.coerceAtLeast(0.0)
+                    val reps = set.reps.coerceAtLeast(0)
+                    val volume = if (supportsLoadRecords) weight * reps else 0.0
+                    if (supportsLoadRecords && weight > bestWeight && weight > 0.0) {
+                        bestWeight = weight
+                        isPr = true
+                        addRecord(row, session, RecordType.HEAVIEST_WEIGHT, weight, reps.toDouble())
+                    }
+                    if (supportsRepRecords && reps > bestReps && reps > 0) {
+                        bestReps = reps
+                        isPr = true
+                        addRecord(row, session, RecordType.MAX_REPS, reps.toDouble(), weight)
+                    }
+                    if (supportsLoadRecords && volume > bestSetVolume && volume > 0.0) {
+                        bestSetVolume = volume
+                        isPr = true
+                        addRecord(row, session, RecordType.BEST_SET_VOLUME, volume, weight)
+                    }
+                    if (supportsLoadRecords && weight > 0.0 && reps > 0) {
+                        val estimate = FitnessCalculators.estimateOneRepMax(weight, reps)
+                        if (estimate > bestOneRepMax) {
+                            bestOneRepMax = estimate
+                            isPr = true
+                            addRecord(row, session, RecordType.ESTIMATED_1RM, estimate, weight)
+                        }
+                    }
+                    sessionVolume += volume
+                }
+                rebuiltSets.add(set.copy(isPr = isPr))
+            }
+            if (supportsLoadRecords && sessionVolume > bestSessionVolume && sessionVolume > 0.0) {
+                bestSessionVolume = sessionVolume
+                addRecord(row, session, RecordType.BEST_SESSION_VOLUME, sessionVolume)
+            }
+        }
+
+        if (rebuiltSets.isNotEmpty()) historyDao.upsertWorkoutSets(rebuiltSets)
+        if (rebuiltRecords.isNotEmpty()) historyDao.upsertPersonalRecords(rebuiltRecords)
+        val recordCounts = historyDao.getAllPersonalRecords().groupingBy { it.workoutSessionId }.eachCount()
+        historyDao.getAllSessions().forEach { session ->
+            val count = recordCounts[session.id] ?: 0
+            if (session.prCount != count) historyDao.upsertSession(session.copy(prCount = count))
+        }
     }
 
     suspend fun duplicateSessionToActive(session: WorkoutSessionEntity): String {
