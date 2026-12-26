@@ -814,7 +814,10 @@ class IronLogViewModel(
                 measurements = measurements.value,
                 folders = folders.value,
                 customExercises = exercises.value.filter { it.isCustom },
-                photos = photos.value
+                photos = photos.value,
+                activeWorkout = activeWorkout.value,
+                activeExercises = activeExercises.value,
+                activeSets = activeSets.value
             )
             _backupExportJson.value = json
         }
