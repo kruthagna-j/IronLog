@@ -436,6 +436,23 @@ private fun ActiveExerciseCard(
                 Spacer(Modifier.height(4.dp))
                 Text(exercise.notes, style = MaterialTheme.typography.bodySmall, color = AmberWarm)
             }
+            sets.firstOrNull()?.previousSummary?.takeIf { it.isNotBlank() }?.let { previous ->
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(6.dp))
+                        Column {
+                            Text("LAST TIME", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(previous, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
