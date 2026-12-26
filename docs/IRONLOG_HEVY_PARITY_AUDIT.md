@@ -164,3 +164,22 @@ Changes committed after the initial audit:
 - [ ] Exercise all tracking modes, delete-last-set behavior, and PR invalidation on an Android device.
 
 - Added an explicit confirmation dialog before permanently deleting a completed workout.
+
+
+## Phase 7 implementation update
+
+- Added distinct circuit group creation and assignment in routine templates. Circuit groups use stable `CIRn` identifiers stored in the existing group field, so this feature does not require a Room schema migration.
+- Added circuit group creation and reassignment in active workouts. Existing superset groups remain available and are labelled separately from circuits.
+- Active workout cards and routine editor entries identify circuit membership separately from superset membership.
+- Added previous-performance snapshots when starting a routine or adding an exercise to an active workout. The most recent completed session's first five working-set results are captured using the exercise's tracking mode.
+- Active workout exercise cards now show a LAST TIME reference to help compare today's performance with the previous session. Newly added sets inherit the same snapshot.
+- Existing move-up/move-down controls in active workouts and routine templates were confirmed during inspection; no duplicate reimplementation was necessary.
+
+### Phase 7 validation status
+
+- [x] Circuit groups in routine templates and active workouts committed.
+- [x] Previous-performance snapshots and active workout display committed.
+- [x] Existing exercise reorder controls retained.
+- [ ] Confirm Kotlin compilation and unit tests in CI.
+- [ ] Device-test circuit assignment, previous-performance accuracy, and all tracking types.
+- [ ] Full round-based circuit execution and automated exercise substitution are not yet implemented; grouping is available, but these should not be represented as completed functionality.
