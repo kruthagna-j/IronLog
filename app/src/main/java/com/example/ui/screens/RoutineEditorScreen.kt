@@ -78,6 +78,11 @@ fun RoutineEditorScreen(
         while ("SS$index" in supersetGroups) index++
         "SS$index"
     }
+    val nextCircuitGroupId = remember(supersetGroups) {
+        var index = 1
+        while ("CIR$index" in supersetGroups) index++
+        "CIR$index"
+    }
 
     Scaffold(
         topBar = {
@@ -186,7 +191,7 @@ fun RoutineEditorScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${idx + 1}. ${ex?.name ?: item.exerciseId}", style = MaterialTheme.typography.titleMedium)
                                 if (item.supersetGroupId != null) {
-                                    Text("Superset ${item.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.primary)
+                                    Text(if (item.supersetGroupId.startsWith("CIR")) "Circuit ${item.supersetGroupId.removePrefix("CIR")}" else "Superset ${item.supersetGroupId}", style = MaterialTheme.typography.labelSmall, color = sColor ?: MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Row {
@@ -260,13 +265,20 @@ fun RoutineEditorScreen(
                                 },
                                 label = { Text("New $nextSupersetGroupId") }
                             )
+                            FilterChip(
+                                selected = item.supersetGroupId == nextCircuitGroupId,
+                                onClick = {
+                                    items = items.map { if (it.id == item.id) it.copy(supersetGroupId = nextCircuitGroupId) else it }
+                                },
+                                label = { Text("New Circuit") }
+                            )
                             supersetGroups.filter { it != nextSupersetGroupId }.forEach { groupId ->
                                 FilterChip(
                                     selected = item.supersetGroupId == groupId,
                                     onClick = {
                                         items = items.map { if (it.id == item.id) it.copy(supersetGroupId = groupId) else it }
                                     },
-                                    label = { Text(groupId) }
+                                    label = { Text(if (groupId.startsWith("CIR")) "Circuit ${groupId.removePrefix("CIR")}" else groupId) }
                                 )
                             }
                         }
