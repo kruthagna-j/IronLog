@@ -112,31 +112,30 @@ fun ProgressTabScreen(vm: IronLogViewModel) {
 
     // Strength progression uses completed, non-warmup weighted sets only.
     val exerciseById = remember(exercises) { exercises.associateBy { it.id } }
-    val strengthExerciseOptions = remember(workoutExercises, workoutSets, exerciseById) {
+    val completedSetsByWorkoutExercise = remember(workoutSets) { workoutSets.groupBy { it.workoutExerciseId } }
+    val strengthExerciseOptions = remember(workoutExercises, completedSetsByWorkoutExercise, exerciseById) {
         workoutExercises.mapNotNull { workoutExercise ->
             val exercise = exerciseById[workoutExercise.exerciseId] ?: return@mapNotNull null
             if (TrackingType.fromNameSafe(exercise.trackingType) != TrackingType.WEIGHT_AND_REPS) return@mapNotNull null
-            val hasEligibleSet = workoutSets.any {
-                it.workoutExerciseId == workoutExercise.id && it.isCompleted &&
-                    it.setType != "WARMUP" && it.weightKg > 0.0 && it.reps in 1..30
+            val hasEligibleSet = completedSetsByWorkoutExercise[workoutExercise.id].orEmpty().any {
+                it.isCompleted && it.setType != "WARMUP" && it.weightKg > 0.0 && it.reps in 1..30
             }
             if (hasEligibleSet) exercise else null
         }.distinctBy { it.id }.sortedBy { it.name }
     }
     LaunchedEffect(strengthExerciseOptions) {
-        if (selectedStrengthExerciseId !in strengthExerciseOptions.map { it.id }) {
+        if (selectedStrengthExerciseId == null || strengthExerciseOptions.none { it.id == selectedStrengthExerciseId }) {
             selectedStrengthExerciseId = strengthExerciseOptions.firstOrNull()?.id
         }
     }
     val selectedStrengthExercise = strengthExerciseOptions.firstOrNull { it.id == selectedStrengthExerciseId }
-    val strengthProgressionPoints = remember(selectedStrengthExerciseId, workoutExercises, workoutSets, sessions) {
+    val strengthProgressionPoints = remember(selectedStrengthExerciseId, workoutExercises, completedSetsByWorkoutExercise, sessions) {
         val rowsBySession = workoutExercises.filter { it.exerciseId == selectedStrengthExerciseId }.groupBy { it.sessionId }
         sessions.sortedBy { it.finishedAtMs }.mapNotNull { session ->
             val bestEstimate = rowsBySession[session.id].orEmpty()
                 .flatMap { row ->
-                    workoutSets.filter {
-                        it.workoutExerciseId == row.id && it.isCompleted && it.setType != "WARMUP" &&
-                            it.weightKg > 0.0 && it.reps in 1..30
+                    completedSetsByWorkoutExercise[row.id].orEmpty().filter {
+                        it.isCompleted && it.setType != "WARMUP" && it.weightKg > 0.0 && it.reps in 1..30
                     }
                 }
                 .maxOfOrNull { FitnessCalculators.estimateOneRepMax(it.weightKg, it.reps) }
