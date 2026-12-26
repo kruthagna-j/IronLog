@@ -581,6 +581,20 @@ class IronLogViewModel(
         }
     }
 
+    fun updateHistorySet(set: WorkoutSetEntity) {
+        viewModelScope.launch {
+            repo.updateHistorySet(set)
+            _statusMessage.value = "Set updated and workout stats recalculated"
+        }
+    }
+
+    fun deleteHistorySet(set: WorkoutSetEntity) {
+        viewModelScope.launch {
+            repo.deleteHistorySet(set.id, set.workoutExerciseId)
+            _statusMessage.value = "Set deleted and workout stats recalculated"
+        }
+    }
+
     fun duplicateSessionToWorkout(session: WorkoutSessionEntity) {
         viewModelScope.launch {
             repo.duplicateSessionToActive(session)
