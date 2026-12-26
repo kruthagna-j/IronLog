@@ -26,6 +26,8 @@ import com.example.data.local.ActiveExerciseEntity
 import com.example.data.local.ExerciseEntity
 import com.example.data.local.ActiveSetEntity
 import com.example.domain.FitnessCalculators
+import com.example.domain.CircuitMemberRoundState
+import com.example.domain.CircuitProgressCalculator
 import com.example.domain.SetType
 import com.example.domain.TrackingType
 import com.example.ui.IronLogViewModel
@@ -106,23 +108,27 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
             .mapNotNull { groupId ->
                 val members = exercises.filter { it.supersetGroupId == groupId }
                 if (members.size < 2) return@mapNotNull null
-                val counts = members.map { member ->
-                    val workingSets = allSets.filter { it.activeExerciseId == member.id && it.setType != "WARMUP" }
-                    workingSets.size to workingSets.count { it.isCompleted }
+                val memberStates = members.map { member ->
+                    val workingSets = allSets.filter {
+                        it.activeExerciseId == member.id && it.setType != "WARMUP"
+                    }
+                    CircuitMemberRoundState(
+                        exerciseId = member.id,
+                        exerciseName = member.exerciseName,
+                        workingSetCount = workingSets.size,
+                        completedWorkingSetCount = workingSets.count { it.isCompleted }
+                    )
                 }
-                val totalRounds = counts.minOfOrNull { it.first } ?: 0
-                val roundsCompleted = counts.minOfOrNull { it.second } ?: 0
-                val completedRoundCount = roundsCompleted.coerceAtMost(totalRounds)
-                val nextMemberIndex = if (completedRoundCount >= totalRounds) -1 else counts.indexOfFirst { it.second <= completedRoundCount }
-                val nextMember = members.getOrNull(nextMemberIndex)
+                val progress = CircuitProgressCalculator.calculate(memberStates)
+                    ?: return@mapNotNull null
                 CircuitRoundProgress(
                     groupId = groupId,
-                    roundsCompleted = completedRoundCount,
-                    roundsTotal = totalRounds,
-                    exercisesCompletedThisRound = if (completedRoundCount >= totalRounds) members.size else counts.count { it.second > completedRoundCount },
-                    exerciseCount = members.size,
-                    nextExerciseId = nextMember?.id,
-                    nextExerciseName = nextMember?.exerciseName
+                    roundsCompleted = progress.roundsCompleted,
+                    roundsTotal = progress.roundsTotal,
+                    exercisesCompletedThisRound = progress.exercisesCompletedThisRound,
+                    exerciseCount = progress.exerciseCount,
+                    nextExerciseId = progress.nextExerciseId,
+                    nextExerciseName = progress.nextExerciseName
                 )
             }
     }
