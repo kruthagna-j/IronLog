@@ -1016,100 +1016,267 @@ class IronLogRepository(
         routines: List<RoutineEntity>,
         routineExercises: List<RoutineExerciseEntity>,
         sessions: List<WorkoutSessionEntity>,
-        measurements: List<BodyMeasurementEntity>
+        workoutExercises: List<WorkoutExerciseEntity>,
+        workoutSets: List<WorkoutSetEntity>,
+        personalRecords: List<PersonalRecordEntity>,
+        measurements: List<BodyMeasurementEntity>,
+        folders: List<RoutineFolderEntity>,
+        customExercises: List<ExerciseEntity>,
+        photos: List<ProgressPhotoEntity>
     ): String {
-        val root = JSONObject()
-        root.put("app", "IronLog")
-        root.put("version", 1)
-        root.put("exportedAtMs", System.currentTimeMillis())
-
-        val routinesArr = JSONArray()
-        routines.forEach { r ->
-            val obj = JSONObject().apply {
-                put("id", r.id)
-                put("name", r.name)
-                put("notes", r.notes)
-                put("scheduledDays", r.scheduledDaysCsv)
-                val exArr = JSONArray()
-                routineExercises.filter { it.routineId == r.id }.sortedBy { it.orderIndex }.forEach { re ->
-                    exArr.put(JSONObject().apply {
-                        put("exerciseId", re.exerciseId)
-                        put("targetSets", re.targetSets)
-                        put("targetReps", re.targetReps)
-                        put("targetWeightKg", re.targetWeightKg)
-                        put("restSeconds", re.restSeconds)
-                        put("supersetGroupId", re.supersetGroupId ?: "")
-                    })
-                }
-                put("exercises", exArr)
-            }
-            routinesArr.put(obj)
+        val root = JSONObject().apply {
+            put("app", "IronLog")
+            put("version", 2)
+            put("exportedAtMs", System.currentTimeMillis())
         }
-        root.put("routines", routinesArr)
 
-        val measArr = JSONArray()
-        measurements.forEach { m ->
-            measArr.put(JSONObject().apply {
-                put("metric", m.metric)
-                put("value", m.value)
-                put("unit", m.unit)
-                put("notes", m.notes)
-                put("recordedAtMs", m.recordedAtMs)
-            })
-        }
-        root.put("measurements", measArr)
-        root.put("workoutCount", sessions.size)
+        root.put("folders", JSONArray().apply {
+            folders.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("name", item.name); put("sortOrder", item.sortOrder)
+                put("createdAtMs", item.createdAtMs)
+            }) }
+        })
+        root.put("customExercises", JSONArray().apply {
+            customExercises.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("name", item.name)
+                put("primaryMusclesCsv", item.primaryMusclesCsv); put("secondaryMusclesCsv", item.secondaryMusclesCsv)
+                put("equipment", item.equipment); put("difficulty", item.difficulty); put("trackingType", item.trackingType)
+                put("startingPosition", item.startingPosition); put("instructions", item.instructions)
+                put("breathingCue", item.breathingCue); put("commonMistakes", item.commonMistakes)
+                put("alternativesCsv", item.alternativesCsv); put("isFavorite", item.isFavorite)
+                put("isPopular", item.isPopular); put("pinnedNote", item.pinnedNote)
+                put("lastUsedAtMs", item.lastUsedAtMs); put("mediaUri", item.mediaUri)
+            }) }
+        })
+        root.put("routines", JSONArray().apply {
+            routines.forEach { routine -> put(JSONObject().apply {
+                put("id", routine.id); put("name", routine.name); put("folderId", routine.folderId ?: "")
+                put("notes", routine.notes); put("scheduledDaysCsv", routine.scheduledDaysCsv)
+                put("sortOrder", routine.sortOrder); put("createdAtMs", routine.createdAtMs)
+                put("updatedAtMs", routine.updatedAtMs); put("lastPerformedAtMs", routine.lastPerformedAtMs)
+                put("exercises", JSONArray().apply {
+                    routineExercises.filter { it.routineId == routine.id }.sortedBy { it.orderIndex }.forEach { item ->
+                        put(JSONObject().apply {
+                            put("id", item.id); put("exerciseId", item.exerciseId); put("orderIndex", item.orderIndex)
+                            put("targetSets", item.targetSets); put("targetReps", item.targetReps)
+                            put("targetWeightKg", item.targetWeightKg); put("restSeconds", item.restSeconds)
+                            put("notes", item.notes); put("supersetGroupId", item.supersetGroupId ?: "")
+                        })
+                    }
+                })
+            }) }
+        })
+        root.put("sessions", JSONArray().apply {
+            sessions.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("routineId", item.routineId ?: ""); put("title", item.title)
+                put("notes", item.notes); put("startedAtMs", item.startedAtMs); put("finishedAtMs", item.finishedAtMs)
+                put("durationSeconds", item.durationSeconds); put("totalVolumeKg", item.totalVolumeKg)
+                put("totalSets", item.totalSets); put("totalReps", item.totalReps); put("prCount", item.prCount)
+                put("visibility", item.visibility); put("mediaUri", item.mediaUri)
+            }) }
+        })
+        root.put("workoutExercises", JSONArray().apply {
+            workoutExercises.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("sessionId", item.sessionId); put("exerciseId", item.exerciseId)
+                put("exerciseName", item.exerciseName); put("primaryMusclesCsv", item.primaryMusclesCsv)
+                put("orderIndex", item.orderIndex); put("notes", item.notes)
+                put("supersetGroupId", item.supersetGroupId ?: "")
+            }) }
+        })
+        root.put("workoutSets", JSONArray().apply {
+            workoutSets.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("workoutExerciseId", item.workoutExerciseId); put("setOrder", item.setOrder)
+                put("setType", item.setType); put("weightKg", item.weightKg); put("reps", item.reps)
+                put("durationSeconds", item.durationSeconds); put("distanceMeters", item.distanceMeters)
+                put("rpe", item.rpe ?: JSONObject.NULL); put("rir", item.rir ?: JSONObject.NULL)
+                put("isCompleted", item.isCompleted); put("isPr", item.isPr); put("notes", item.notes)
+            }) }
+        })
+        root.put("personalRecords", JSONArray().apply {
+            personalRecords.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("exerciseId", item.exerciseId); put("exerciseName", item.exerciseName)
+                put("recordType", item.recordType); put("value", item.value); put("secondaryValue", item.secondaryValue)
+                put("isEstimated", item.isEstimated); put("workoutSessionId", item.workoutSessionId)
+                put("achievedAtMs", item.achievedAtMs)
+            }) }
+        })
+        root.put("measurements", JSONArray().apply {
+            measurements.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("metric", item.metric); put("value", item.value); put("unit", item.unit)
+                put("notes", item.notes); put("recordedAtMs", item.recordedAtMs)
+            }) }
+        })
+        root.put("photos", JSONArray().apply {
+            photos.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("category", item.category); put("uriString", item.uriString)
+                put("notes", item.notes); put("takenAtMs", item.takenAtMs)
+            }) }
+        })
         return root.toString(2)
     }
 
     suspend fun importBackupJson(json: String): Result<Int> = try {
         val root = JSONObject(json)
-        var imported = 0
-        val routinesArr = root.optJSONArray("routines") ?: JSONArray()
-        for (i in 0 until routinesArr.length()) {
-            val r = routinesArr.getJSONObject(i)
-            val exArr = r.optJSONArray("exercises") ?: JSONArray()
-            val list = mutableListOf<RoutineExerciseEntity>()
-            for (j in 0 until exArr.length()) {
-                val e = exArr.getJSONObject(j)
-                list.add(
-                    RoutineExerciseEntity(
-                        id = "re_${UUID.randomUUID().toString().take(10)}",
-                        routineId = "",
-                        exerciseId = e.optString("exerciseId"),
-                        orderIndex = j,
-                        targetSets = e.optInt("targetSets", 3),
-                        targetReps = e.optString("targetReps", "8-12"),
-                        targetWeightKg = e.optDouble("targetWeightKg", 0.0),
-                        restSeconds = e.optInt("restSeconds", 90),
-                        supersetGroupId = e.optString("supersetGroupId").ifBlank { null }
-                    )
+        require(root.optString("app") == "IronLog") { "Not an IronLog backup" }
+        val version = root.optInt("version", -1)
+        require(version in 1..2) { "Unsupported backup version" }
+
+        val importedFolders = mutableListOf<RoutineFolderEntity>()
+        val importedExercises = mutableListOf<ExerciseEntity>()
+        val importedRoutines = mutableListOf<RoutineEntity>()
+        val importedRoutineExercises = mutableListOf<RoutineExerciseEntity>()
+        val importedSessions = mutableListOf<WorkoutSessionEntity>()
+        val importedWorkoutExercises = mutableListOf<WorkoutExerciseEntity>()
+        val importedWorkoutSets = mutableListOf<WorkoutSetEntity>()
+        val importedPrs = mutableListOf<PersonalRecordEntity>()
+        val importedMeasurements = mutableListOf<BodyMeasurementEntity>()
+        val importedPhotos = mutableListOf<ProgressPhotoEntity>()
+
+        fun array(name: String) = root.optJSONArray(name) ?: JSONArray()
+        fun nullableString(obj: JSONObject, key: String): String? =
+            obj.optString(key).takeIf { it.isNotBlank() }
+
+        val foldersArray = array("folders")
+        for (i in 0 until foldersArray.length()) {
+            val item = foldersArray.getJSONObject(i)
+            importedFolders += RoutineFolderEntity(
+                id = item.getString("id"), name = item.optString("name", "My Folder"),
+                sortOrder = item.optInt("sortOrder", 0), createdAtMs = item.optLong("createdAtMs", System.currentTimeMillis())
+            )
+        }
+
+        val customArray = array("customExercises")
+        for (i in 0 until customArray.length()) {
+            val item = customArray.getJSONObject(i)
+            importedExercises += ExerciseEntity(
+                id = item.getString("id"), name = item.getString("name"),
+                primaryMusclesCsv = item.optString("primaryMusclesCsv"), secondaryMusclesCsv = item.optString("secondaryMusclesCsv"),
+                equipment = item.optString("equipment"), difficulty = item.optString("difficulty"),
+                trackingType = item.optString("trackingType", "WEIGHT_AND_REPS"),
+                startingPosition = item.optString("startingPosition"), instructions = item.optString("instructions"),
+                breathingCue = item.optString("breathingCue"), commonMistakes = item.optString("commonMistakes"),
+                alternativesCsv = item.optString("alternativesCsv"), isCustom = true,
+                isFavorite = item.optBoolean("isFavorite"), isPopular = item.optBoolean("isPopular"),
+                pinnedNote = item.optString("pinnedNote"), lastUsedAtMs = item.optLong("lastUsedAtMs"),
+                mediaUri = item.optString("mediaUri")
+            )
+        }
+
+        val routinesArray = array("routines")
+        for (i in 0 until routinesArray.length()) {
+            val item = routinesArray.getJSONObject(i)
+            val routineId = item.getString("id")
+            importedRoutines += RoutineEntity(
+                id = routineId, name = item.optString("name", "Imported Routine"),
+                folderId = nullableString(item, "folderId"), notes = item.optString("notes"),
+                scheduledDaysCsv = item.optString("scheduledDaysCsv", item.optString("scheduledDays")),
+                sortOrder = item.optInt("sortOrder", 0), createdAtMs = item.optLong("createdAtMs", System.currentTimeMillis()),
+                updatedAtMs = item.optLong("updatedAtMs", System.currentTimeMillis()),
+                lastPerformedAtMs = item.optLong("lastPerformedAtMs", 0L)
+            )
+            val exArray = item.optJSONArray("exercises") ?: JSONArray()
+            for (j in 0 until exArray.length()) {
+                val ex = exArray.getJSONObject(j)
+                importedRoutineExercises += RoutineExerciseEntity(
+                    id = ex.optString("id").ifBlank { "re_${UUID.randomUUID().toString().take(10)}" },
+                    routineId = routineId, exerciseId = ex.getString("exerciseId"),
+                    orderIndex = ex.optInt("orderIndex", j), targetSets = ex.optInt("targetSets", 3),
+                    targetReps = ex.optString("targetReps", "8-12"), targetWeightKg = ex.optDouble("targetWeightKg", 0.0),
+                    restSeconds = ex.optInt("restSeconds", 90), notes = ex.optString("notes"),
+                    supersetGroupId = nullableString(ex, "supersetGroupId")
                 )
             }
-            createOrUpdateRoutine(
-                name = r.optString("name", "Imported Routine"),
-                notes = r.optString("notes", ""),
-                scheduledDaysCsv = r.optString("scheduledDays", ""),
-                exercises = list
-            )
-            imported++
         }
-        val measArr = root.optJSONArray("measurements") ?: JSONArray()
-        for (i in 0 until measArr.length()) {
-            val m = measArr.getJSONObject(i)
-            bodyDao.upsertMeasurement(
-                BodyMeasurementEntity(
-                    id = "bm_${UUID.randomUUID().toString().take(10)}",
-                    metric = m.optString("metric", "Body Weight"),
-                    value = m.optDouble("value", 0.0),
-                    unit = m.optString("unit", "kg"),
-                    notes = m.optString("notes", ""),
-                    recordedAtMs = m.optLong("recordedAtMs", System.currentTimeMillis())
-                )
+
+        val sessionsArray = array("sessions")
+        for (i in 0 until sessionsArray.length()) {
+            val item = sessionsArray.getJSONObject(i)
+            importedSessions += WorkoutSessionEntity(
+                id = item.getString("id"), routineId = nullableString(item, "routineId"),
+                title = item.optString("title", "Workout"), notes = item.optString("notes"),
+                startedAtMs = item.optLong("startedAtMs"), finishedAtMs = item.optLong("finishedAtMs"),
+                durationSeconds = item.optLong("durationSeconds"), totalVolumeKg = item.optDouble("totalVolumeKg"),
+                totalSets = item.optInt("totalSets"), totalReps = item.optInt("totalReps"), prCount = item.optInt("prCount"),
+                visibility = item.optString("visibility", "PUBLIC"), mediaUri = item.optString("mediaUri")
             )
-            imported++
         }
-        Result.success(imported)
+
+        val workoutExercisesArray = array("workoutExercises")
+        for (i in 0 until workoutExercisesArray.length()) {
+            val item = workoutExercisesArray.getJSONObject(i)
+            importedWorkoutExercises += WorkoutExerciseEntity(
+                id = item.getString("id"), sessionId = item.getString("sessionId"), exerciseId = item.getString("exerciseId"),
+                exerciseName = item.optString("exerciseName"), primaryMusclesCsv = item.optString("primaryMusclesCsv"),
+                orderIndex = item.optInt("orderIndex"), notes = item.optString("notes"),
+                supersetGroupId = nullableString(item, "supersetGroupId")
+            )
+        }
+
+        val workoutSetsArray = array("workoutSets")
+        for (i in 0 until workoutSetsArray.length()) {
+            val item = workoutSetsArray.getJSONObject(i)
+            importedWorkoutSets += WorkoutSetEntity(
+                id = item.getString("id"), workoutExerciseId = item.getString("workoutExerciseId"),
+                setOrder = item.optInt("setOrder"), setType = item.optString("setType", "NORMAL"),
+                weightKg = item.optDouble("weightKg"), reps = item.optInt("reps"),
+                durationSeconds = item.optInt("durationSeconds"), distanceMeters = item.optDouble("distanceMeters"),
+                rpe = if (item.isNull("rpe")) null else item.optDouble("rpe"),
+                rir = if (item.isNull("rir")) null else item.optInt("rir"),
+                isCompleted = item.optBoolean("isCompleted", true), isPr = item.optBoolean("isPr"),
+                notes = item.optString("notes")
+            )
+        }
+
+        val prsArray = array("personalRecords")
+        for (i in 0 until prsArray.length()) {
+            val item = prsArray.getJSONObject(i)
+            importedPrs += PersonalRecordEntity(
+                id = item.getString("id"), exerciseId = item.getString("exerciseId"),
+                exerciseName = item.optString("exerciseName"), recordType = item.optString("recordType"),
+                value = item.optDouble("value"), secondaryValue = item.optDouble("secondaryValue"),
+                isEstimated = item.optBoolean("isEstimated"), workoutSessionId = item.optString("workoutSessionId"),
+                achievedAtMs = item.optLong("achievedAtMs")
+            )
+        }
+
+        val measurementsArray = array("measurements")
+        for (i in 0 until measurementsArray.length()) {
+            val item = measurementsArray.getJSONObject(i)
+            importedMeasurements += BodyMeasurementEntity(
+                id = item.optString("id").ifBlank { "bm_${UUID.randomUUID().toString().take(10)}" },
+                metric = item.optString("metric", "Body Weight"), value = item.optDouble("value"),
+                unit = item.optString("unit", "kg"), notes = item.optString("notes"),
+                recordedAtMs = item.optLong("recordedAtMs", System.currentTimeMillis())
+            )
+        }
+
+        val photosArray = array("photos")
+        for (i in 0 until photosArray.length()) {
+            val item = photosArray.getJSONObject(i)
+            importedPhotos += ProgressPhotoEntity(
+                id = item.optString("id").ifBlank { "photo_${UUID.randomUUID().toString().take(10)}" },
+                category = item.optString("category", "Progress"), uriString = item.optString("uriString"),
+                notes = item.optString("notes"), takenAtMs = item.optLong("takenAtMs", System.currentTimeMillis())
+            )
+        }
+
+        db.withTransaction {
+            if (importedExercises.isNotEmpty()) importedExercises.forEach { exerciseDao.upsertExercise(it) }
+            if (importedFolders.isNotEmpty()) importedFolders.forEach { routineDao.upsertFolder(it) }
+            if (importedRoutines.isNotEmpty()) importedRoutines.forEach { routineDao.upsertRoutine(it) }
+            if (importedRoutineExercises.isNotEmpty()) routineDao.upsertRoutineExercises(importedRoutineExercises)
+            if (importedSessions.isNotEmpty()) importedSessions.forEach { historyDao.upsertSession(it) }
+            if (importedWorkoutExercises.isNotEmpty()) historyDao.upsertWorkoutExercises(importedWorkoutExercises)
+            if (importedWorkoutSets.isNotEmpty()) historyDao.upsertWorkoutSets(importedWorkoutSets)
+            if (importedPrs.isNotEmpty()) historyDao.upsertPersonalRecords(importedPrs)
+            if (importedMeasurements.isNotEmpty()) importedMeasurements.forEach { bodyDao.upsertMeasurement(it) }
+            if (importedPhotos.isNotEmpty()) importedPhotos.forEach { bodyDao.upsertPhoto(it) }
+        }
+
+        val importedCount = importedFolders.size + importedExercises.size + importedRoutines.size +
+            importedRoutineExercises.size + importedSessions.size + importedWorkoutExercises.size +
+            importedWorkoutSets.size + importedPrs.size + importedMeasurements.size + importedPhotos.size
+        Result.success(importedCount)
     } catch (e: Exception) {
         Result.failure(e)
     }
