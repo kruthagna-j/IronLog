@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,13 +37,16 @@ import com.example.ui.theme.AmberWarm
 import com.example.ui.theme.EmeraldPr
 import com.example.ui.theme.MetricStyle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class CircuitRoundProgress(
     val groupId: String,
     val roundsCompleted: Int,
     val roundsTotal: Int,
     val exercisesCompletedThisRound: Int,
-    val exerciseCount: Int
+    val exerciseCount: Int,
+    val nextExerciseId: String?,
+    val nextExerciseName: String?
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +67,8 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     var titleInput by remember { mutableStateOf("") }
     var replaceTarget by remember { mutableStateOf<ActiveExerciseEntity?>(null) }
     var replaceSearch by remember { mutableStateOf("") }
+    val workoutListState = rememberLazyListState()
+    val workoutScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -106,12 +112,17 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                 }
                 val totalRounds = counts.minOfOrNull { it.first } ?: 0
                 val roundsCompleted = counts.minOfOrNull { it.second } ?: 0
+                val completedRoundCount = roundsCompleted.coerceAtMost(totalRounds)
+                val nextMemberIndex = if (completedRoundCount >= totalRounds) -1 else counts.indexOfFirst { it.second <= completedRoundCount }
+                val nextMember = members.getOrNull(nextMemberIndex)
                 CircuitRoundProgress(
                     groupId = groupId,
-                    roundsCompleted = roundsCompleted.coerceAtMost(totalRounds),
+                    roundsCompleted = completedRoundCount,
                     roundsTotal = totalRounds,
-                    exercisesCompletedThisRound = if (roundsCompleted >= totalRounds) members.size else counts.count { it.second > roundsCompleted },
-                    exerciseCount = members.size
+                    exercisesCompletedThisRound = if (completedRoundCount >= totalRounds) members.size else counts.count { it.second > completedRoundCount },
+                    exerciseCount = members.size,
+                    nextExerciseId = nextMember?.id,
+                    nextExerciseName = nextMember?.exerciseName
                 )
             }
     }
@@ -225,6 +236,7 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding).background(MaterialTheme.colorScheme.background)) {
             LazyColumn(
+                state = workoutListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -272,6 +284,37 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (circuit.nextExerciseId != null && circuit.nextExerciseName != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Next: ${circuit.nextExerciseName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    TextButton(onClick = {
+                                        val exerciseIndex = exercises.indexOfFirst { it.id == circuit.nextExerciseId }
+                                        if (exerciseIndex >= 0) {
+                                            workoutScope.launch {
+                                                workoutListState.animateScrollToItem(circuitRoundProgress.size + 1 + exerciseIndex)
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Rounded.SkipNext, contentDescription = null)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Go to exercise")
+                                    }
+                                }
+                            } else if (circuit.roundsTotal > 0) {
+                                Text(
+                                    "All circuit rounds are complete.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
