@@ -531,6 +531,13 @@ class IronLogViewModel(
         viewModelScope.launch { repo.updateActiveExercise(exercise) }
     }
 
+    fun substituteActiveExercise(activeExerciseId: String, replacement: ExerciseEntity) {
+        viewModelScope.launch {
+            repo.substituteActiveExercise(activeExerciseId, replacement)
+            _statusMessage.value = "Exercise replaced with ${replacement.name}; previous set entries were reset safely"
+        }
+    }
+
     fun moveActiveExercise(id: String, dir: Int) {
         viewModelScope.launch { repo.moveActiveExercise(id, dir) }
     }
