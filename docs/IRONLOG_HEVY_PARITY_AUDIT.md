@@ -265,3 +265,20 @@ Changes committed after the initial audit:
 - [x] Import validation and transactional restore added.
 - [ ] Confirm compilation, unit tests, and APK build in CI.
 - [ ] Device-test export/import round trips, duplicate imports, invalid JSON, older version 1 files, and missing exercise references.
+
+
+
+## Phase 13 implementation update
+
+- Upgraded JSON backups to version 3 and added the currently in-progress workout: session metadata, pause state, rest timer state, exercise order and grouping, tracking types, all set values, RPE/RIR, completion flags, notes, and previous-performance snapshots.
+- Restore recreates the active workout, exercises, and sets in dependency order inside the same Room transaction as the rest of the backup.
+- To prevent accidental loss of a workout already in progress on the destination device, restore rejects a backup containing an active workout when the destination already has one. The user must finish or discard the destination workout first.
+- Version 1 and version 2 backups remain accepted. Older backups without active-workout data do not clear or replace a currently active local workout.
+
+### Phase 13 validation status
+
+- [x] Version 3 export includes active workout state and set details.
+- [x] Restore handles active workout data transactionally and checks for an active-workout conflict before writing any imported records.
+- [x] Version 1 and version 2 import compatibility retained.
+- [ ] Confirm Kotlin compilation, unit tests, and APK build in CI.
+- [ ] Device-test restoring an active workout, restoring over an existing active workout, and restoring older backups.
