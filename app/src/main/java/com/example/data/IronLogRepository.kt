@@ -1165,7 +1165,7 @@ class IronLogRepository(
         val routinesArray = array("routines")
         for (i in 0 until routinesArray.length()) {
             val item = routinesArray.getJSONObject(i)
-            val routineId = item.getString("id")
+            val routineId = item.optString("id").ifBlank { "rtn_${UUID.randomUUID().toString().take(12)}" }
             importedRoutines += RoutineEntity(
                 id = routineId, name = item.optString("name", "Imported Routine"),
                 folderId = nullableString(item, "folderId"), notes = item.optString("notes"),
