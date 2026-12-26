@@ -216,3 +216,18 @@ Changes committed after the initial audit:
 - [ ] Confirm compilation and automated tests in CI.
 - [ ] Device-test circuit progress when exercises have unequal set counts, warmups, skipped sets, and replacement during an active circuit.
 - [ ] Guided next-exercise navigation and automatic between-round rest sequencing remain future work; the current tracker measures round completion but does not force exercise order.
+
+
+## Phase 10 implementation update
+
+- Added guided next-exercise navigation to each active circuit tracker.
+- The tracker identifies the next circuit member that has not completed a working set in the current round and exposes a **Go to exercise** action.
+- Selecting the action smoothly scrolls the active workout list to that exercise. When every member has completed the configured rounds, the tracker reports that the circuit is complete.
+- This is guided navigation, not forced sequencing: users can still train in any order, edit groups, or skip exercises. Automatic between-round rest sequencing is still not implemented.
+
+### Phase 10 validation status
+
+- [x] Guided next-exercise target is derived from saved active-set completion state.
+- [x] Scroll navigation added without a database schema change.
+- [ ] Confirm Kotlin compilation and unit tests in CI.
+- [ ] Device-test multiple circuits, non-contiguous circuit members, deleted/replaced members, unequal set counts, and completed circuits.
