@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.domain.FitnessCalculators
 import com.example.domain.TrackingType
+import com.example.data.local.WorkoutSetEntity
 import com.example.ui.IronLogViewModel
 import com.example.ui.components.MetricStatCard
 import com.example.ui.theme.EmeraldPr
@@ -47,6 +48,15 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
     var editing by remember { mutableStateOf(false) }
     var editTitle by remember(session) { mutableStateOf(session.title) }
     var editNotes by remember(session) { mutableStateOf(session.notes) }
+    var editingSet by remember { mutableStateOf<WorkoutSetEntity?>(null) }
+    var deleteSetCandidate by remember { mutableStateOf<WorkoutSetEntity?>(null) }
+    var editSetWeight by remember { mutableStateOf("") }
+    var editSetReps by remember { mutableStateOf("") }
+    var editSetDuration by remember { mutableStateOf("") }
+    var editSetDistance by remember { mutableStateOf("") }
+    var editSetRpe by remember { mutableStateOf("") }
+    var editSetRir by remember { mutableStateOf("") }
+    var editSetNotes by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -122,17 +132,36 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                         Text(we.exerciseName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(6.dp))
                         sets.forEachIndexed { i, s ->
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            val trackingType = TrackingType.fromNameSafe(
+                                exerciseById[we.exerciseId]?.trackingType ?: "WEIGHT_AND_REPS"
+                            )
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Set ${i + 1} (${s.setType})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                val trackingType = TrackingType.fromNameSafe(
-                                    exerciseById[we.exerciseId]?.trackingType ?: "WEIGHT_AND_REPS"
-                                )
-                                val performance = formatHistorySet(s, trackingType, prefs.weightUnit)
-                                Text(
-                                    performance + if (s.isPr) " ★ PR" else "",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (s.isPr) EmeraldPr else MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val performance = formatHistorySet(s, trackingType, prefs.weightUnit)
+                                    Text(
+                                        performance + if (s.isPr) " ★ PR" else "",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (s.isPr) EmeraldPr else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            editingSet = s
+                                            editSetWeight = prefs.weightUnit.fromKg(s.weightKg).let { if (it == 0.0) "" else String.format(Locale.US, "%.2f", it) }
+                                            editSetReps = s.reps.takeIf { it > 0 }?.toString() ?: ""
+                                            editSetDuration = s.durationSeconds.takeIf { it > 0 }?.toString() ?: ""
+                                            editSetDistance = s.distanceMeters.takeIf { it > 0.0 }?.toString() ?: ""
+                                            editSetRpe = s.rpe?.toString() ?: ""
+                                            editSetRir = s.rir?.toString() ?: ""
+                                            editSetNotes = s.notes
+                                        },
+                                        modifier = Modifier.size(34.dp)
+                                    ) { Icon(Icons.Rounded.Edit, contentDescription = "Edit set", modifier = Modifier.size(17.dp)) }
+                                    IconButton(
+                                        onClick = { deleteSetCandidate = s },
+                                        modifier = Modifier.size(34.dp)
+                                    ) { Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete set", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp)) }
+                                }
                             }
                             val effortDetails = buildList {
                                 s.rpe?.let { add("RPE ${String.format(Locale.US, "%.1f", it)}") }
@@ -159,6 +188,82 @@ fun SessionDetailScreen(sessionId: String, vm: IronLogViewModel) {
                 }
             }
         }
+    }
+
+    val activeSetEditor = editingSet
+    if (activeSetEditor != null) {
+        val editorExercise = exercises.firstOrNull { it.id == activeSetEditor.workoutExerciseId }
+        val editorTracking = TrackingType.fromNameSafe(
+            editorExercise?.let { exerciseById[it.exerciseId]?.trackingType } ?: "WEIGHT_AND_REPS"
+        )
+        AlertDialog(
+            onDismissRequest = { editingSet = null },
+            title = { Text("Edit Set") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (editorTracking) {
+                        TrackingType.WEIGHT_AND_REPS -> {
+                            OutlinedTextField(editSetWeight, { editSetWeight = it }, label = { Text("Weight (${prefs.weightUnit.label})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(editSetReps, { editSetReps = it }, label = { Text("Reps") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        TrackingType.REPS_ONLY, TrackingType.BODYWEIGHT -> OutlinedTextField(editSetReps, { editSetReps = it }, label = { Text("Reps") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        TrackingType.ASSISTED_BODYWEIGHT -> {
+                            OutlinedTextField(editSetWeight, { editSetWeight = it }, label = { Text("Assistance (${prefs.weightUnit.label})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(editSetReps, { editSetReps = it }, label = { Text("Reps") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        TrackingType.DURATION -> OutlinedTextField(editSetDuration, { editSetDuration = it }, label = { Text("Duration (seconds)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        TrackingType.DISTANCE -> OutlinedTextField(editSetDistance, { editSetDistance = it }, label = { Text("Distance (meters)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        TrackingType.WEIGHT_AND_DURATION -> {
+                            OutlinedTextField(editSetWeight, { editSetWeight = it }, label = { Text("Weight (${prefs.weightUnit.label})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(editSetDuration, { editSetDuration = it }, label = { Text("Duration (seconds)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        TrackingType.CARDIO -> {
+                            OutlinedTextField(editSetDuration, { editSetDuration = it }, label = { Text("Duration (seconds)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(editSetDistance, { editSetDistance = it }, label = { Text("Distance (meters)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    OutlinedTextField(editSetRpe, { editSetRpe = it }, label = { Text("RPE (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(editSetRir, { editSetRir = it }, label = { Text("RIR (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(editSetNotes, { editSetNotes = it }, label = { Text("Set notes") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    vm.updateHistorySet(
+                        activeSetEditor.copy(
+                            weightKg = editSetWeight.toDoubleOrNull()?.let { prefs.weightUnit.toKg(it) } ?: activeSetEditor.weightKg,
+                            reps = editSetReps.toIntOrNull() ?: activeSetEditor.reps,
+                            durationSeconds = editSetDuration.toIntOrNull() ?: activeSetEditor.durationSeconds,
+                            distanceMeters = editSetDistance.toDoubleOrNull() ?: activeSetEditor.distanceMeters,
+                            rpe = editSetRpe.toDoubleOrNull(),
+                            rir = editSetRir.toIntOrNull(),
+                            notes = editSetNotes.trim()
+                        )
+                    )
+                    editingSet = null
+                }) { Text("Save Set") }
+            },
+            dismissButton = { TextButton(onClick = { editingSet = null }) { Text("Cancel") } }
+        )
+    }
+
+    val setToDelete = deleteSetCandidate
+    if (setToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { deleteSetCandidate = null },
+            title = { Text("Delete set?") },
+            text = { Text("This permanently removes this set from the workout and recalculates workout totals and personal records.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteHistorySet(setToDelete)
+                        deleteSetCandidate = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteSetCandidate = null }) { Text("Cancel") } }
+        )
     }
 
     if (editing) {
