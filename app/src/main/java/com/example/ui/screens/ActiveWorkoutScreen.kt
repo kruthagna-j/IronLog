@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ActiveExerciseEntity
+import com.example.data.local.ExerciseEntity
 import com.example.data.local.ActiveSetEntity
 import com.example.domain.FitnessCalculators
 import com.example.domain.SetType
@@ -44,12 +45,15 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     val allSets by vm.activeSets.collectAsState()
     val prefs by vm.prefs.collectAsState()
     val livePr by vm.livePrAlert.collectAsState()
+    val exerciseLibrary by vm.exercises.collectAsState()
 
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showFinishDialog by remember { mutableStateOf(false) }
     var showTitleEdit by remember { mutableStateOf(false) }
     var titleInput by remember { mutableStateOf("") }
+    var replaceTarget by remember { mutableStateOf<ActiveExerciseEntity?>(null) }
+    var replaceSearch by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -263,6 +267,7 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                             onUpdateRest = { sec -> vm.updateActiveExercise(ex.copy(restSeconds = sec)) },
                             onStartRest = { vm.startManualRestTimer(ex.restSeconds, ex.exerciseName) },
                             onDeleteExercise = { vm.deleteActiveExercise(ex.id) },
+                            onReplaceExercise = { replaceTarget = ex; replaceSearch = "" },
                             onOpenDetail = { vm.pushModal(ModalRoute.ExerciseDetail(ex.exerciseId)) }
                         )
                     }
@@ -303,6 +308,52 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                 }
             }
         }
+    }
+
+    if (replaceTarget != null) {
+        val target = replaceTarget!!
+        val candidates = remember(exerciseLibrary, replaceSearch, target.exerciseId) {
+            exerciseLibrary.filter { it.id != target.exerciseId }
+                .filter { replaceSearch.isBlank() || it.name.contains(replaceSearch, ignoreCase = true) || it.primaryMusclesCsv.contains(replaceSearch, ignoreCase = true) }
+                .sortedBy { it.name }
+        }
+        AlertDialog(
+            onDismissRequest = { replaceTarget = null },
+            title = { Text("Replace ${target.exerciseName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Choose a replacement. Existing set values and completion flags will be reset to prevent carrying numbers across different exercises.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = replaceSearch,
+                        onValueChange = { replaceSearch = it },
+                        placeholder = { Text("Search exercises or muscles") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                        itemsIndexed(candidates, key = { _, item -> item.id }) { _, item ->
+                            TextButton(
+                                onClick = {
+                                    vm.substituteActiveExercise(target.id, item)
+                                    replaceTarget = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(item.name, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${item.equipment} • ${item.primaryMusclesCsv}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (candidates.isEmpty()) {
+                            item { Text("No matching exercises.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { replaceTarget = null }) { Text("Cancel") } }
+        )
     }
 
     if (showTitleEdit) {
@@ -371,6 +422,7 @@ private fun ActiveExerciseCard(
     onUpdateRest: (Int) -> Unit,
     onStartRest: () -> Unit,
     onDeleteExercise: () -> Unit,
+    onReplaceExercise: () -> Unit,
     onOpenDetail: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -426,6 +478,7 @@ private fun ActiveExerciseCard(
                             }
                             DropdownMenuItem(text = { Text("Rest: 60s") }, onClick = { menuOpen = false; onUpdateRest(60) })
                             DropdownMenuItem(text = { Text("Rest: 120s") }, onClick = { menuOpen = false; onUpdateRest(120) })
+                            DropdownMenuItem(text = { Text("Replace Exercise") }, onClick = { menuOpen = false; onReplaceExercise() })
                             DropdownMenuItem(text = { Text("Remove Exercise", color = MaterialTheme.colorScheme.error) }, onClick = { menuOpen = false; onDeleteExercise() })
                         }
                     }
