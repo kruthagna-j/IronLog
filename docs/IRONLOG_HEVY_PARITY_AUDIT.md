@@ -162,3 +162,5 @@ Changes committed after the initial audit:
 - [x] Affected exercise PR histories rebuilt after set changes and workout deletion.
 - [ ] Confirm Kotlin compilation and unit tests in CI.
 - [ ] Exercise all tracking modes, delete-last-set behavior, and PR invalidation on an Android device.
+
+- Added an explicit confirmation dialog before permanently deleting a completed workout.
