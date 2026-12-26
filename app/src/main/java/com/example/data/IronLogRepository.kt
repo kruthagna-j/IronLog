@@ -696,8 +696,12 @@ class IronLogRepository(
     }
 
     suspend fun deleteSession(sessionId: String) {
-        historyDao.deletePrsForSession(sessionId)
-        historyDao.deleteSession(sessionId)
+        db.withTransaction {
+            val affectedExerciseIds = historyDao.getExercisesForSession(sessionId).map { it.exerciseId }.distinct()
+            historyDao.deletePrsForSession(sessionId)
+            historyDao.deleteSession(sessionId)
+            affectedExerciseIds.forEach { rebuildExerciseRecords(it) }
+        }
     }
 
     suspend fun updateHistorySet(updatedSet: WorkoutSetEntity) {
