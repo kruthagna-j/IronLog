@@ -521,16 +521,22 @@ class IronLogViewModel(
                     if (members.size >= 2) {
                         val currentSets = activeSets.value
                         val projectedSets = currentSets.map { if (it.id == updatedSet.id) updatedSet else it }
-                        val beforeCompletedByMember = members.map { member ->
-                            currentSets.count { it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted }
-                        }
-                        val afterCompletedByMember = members.map { member ->
-                            projectedSets.count { it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted }
-                        }
-                        val beforeRounds = beforeCompletedByMember.minOrNull() ?: 0
-                        val afterRounds = afterCompletedByMember.minOrNull() ?: 0
-                        if (afterRounds > beforeRounds) {
-                            repo.startRestTimer(set.restSeconds, "Circuit ${groupId.removePrefix("CIR")} • Round $afterRounds")
+                        fun snapshot(member: ActiveExerciseEntity, sets: List<ActiveSetEntity>) =
+                            CircuitMemberRoundState(
+                                exerciseId = member.id,
+                                exerciseName = member.exerciseName,
+                                workingSetCount = sets.count {
+                                    it.activeExerciseId == member.id && it.setType != "WARMUP"
+                                },
+                                completedWorkingSetCount = sets.count {
+                                    it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted
+                                }
+                            )
+                        val before = members.map { snapshot(it, currentSets) }
+                        val after = members.map { snapshot(it, projectedSets) }
+                        if (CircuitProgressCalculator.didCompleteRound(before, after)) {
+                            val roundNumber = CircuitProgressCalculator.calculate(after)?.roundsCompleted ?: 0
+                            repo.startRestTimer(set.restSeconds, "Circuit ${groupId.removePrefix("CIR")} • Round $roundNumber")
                         }
                     } else {
                         repo.startRestTimer(set.restSeconds, exercise.exerciseName)
