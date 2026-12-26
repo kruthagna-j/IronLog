@@ -248,3 +248,20 @@ Changes committed after the initial audit:
 - [x] Six focused unit tests added for circuit progression edge cases.
 - [ ] Confirm tests and APK build in CI.
 - [ ] Device-test circuit progression and rest timer behavior on Android hardware.
+
+
+## Phase 12 implementation update
+
+- Upgraded JSON backup exports to version 2 and now include routine folders, custom exercises, complete routine metadata and exercise targets, completed workout sessions, workout exercise rows, every recorded set, personal records, body measurements, and progress-photo metadata.
+- Import now validates the IronLog backup identity and supported version before writing data. It accepts both version 1 backups and the expanded version 2 format.
+- Restore writes related rows in foreign-key-safe order inside a Room transaction. A malformed backup fails without leaving a half-imported set of records.
+- Restore merges by stable IDs using Room upserts; it does not wipe unrelated local records.
+- Progress-photo URI metadata is preserved, but the image files themselves are not embedded in the JSON. An app-private or device-specific URI may not resolve after moving the backup to another device. The currently active workout is not included in this backup format.
+
+### Phase 12 validation status
+
+- [x] Version 2 export covers completed workout history, set detail, routines, custom exercises, PRs, measurements, and photo metadata.
+- [x] Version 1 routine backup compatibility retained.
+- [x] Import validation and transactional restore added.
+- [ ] Confirm compilation, unit tests, and APK build in CI.
+- [ ] Device-test export/import round trips, duplicate imports, invalid JSON, older version 1 files, and missing exercise references.
