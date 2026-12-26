@@ -233,3 +233,18 @@ Changes committed after the initial audit:
 - [x] Circuit auto-rest now starts at completed round boundaries instead of after every circuit exercise set.
 - [ ] Confirm Kotlin compilation and unit tests in CI.
 - [ ] Device-test multiple circuits, non-contiguous circuit members, deleted/replaced members, unequal set counts, completed circuits, and circuit auto-rest timing.
+
+
+## Phase 11 implementation update
+
+- Extracted circuit round calculation into a pure domain helper shared by the workout UI and automatic rest logic.
+- The helper defines total circuit rounds using the member with the fewest configured working sets, caps completed rounds to that total, identifies the next unfinished member, and detects whether a set completion advanced the shared round.
+- Warm-up exclusion remains explicit at the call sites, preventing warm-up completion from falsely advancing a circuit round.
+- Added unit tests for single-member groups, unequal set counts, incomplete rounds, next-exercise selection, completed-round capping, and round-boundary transitions.
+
+### Phase 11 validation status
+
+- [x] Shared circuit calculation extracted from UI and ViewModel.
+- [x] Six focused unit tests added for circuit progression edge cases.
+- [ ] Confirm tests and APK build in CI.
+- [ ] Device-test circuit progression and rest timer behavior on Android hardware.
