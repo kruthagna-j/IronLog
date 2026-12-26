@@ -36,6 +36,14 @@ import com.example.ui.theme.EmeraldPr
 import com.example.ui.theme.MetricStyle
 import kotlinx.coroutines.delay
 
+private data class CircuitRoundProgress(
+    val groupId: String,
+    val roundsCompleted: Int,
+    val roundsTotal: Int,
+    val exercisesCompletedThisRound: Int,
+    val exerciseCount: Int
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActiveWorkoutScreen(vm: IronLogViewModel) {
@@ -84,6 +92,27 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
     val weightedExerciseIds = remember(exercises) {
         exercises.filter { TrackingType.fromNameSafe(it.trackingType) == TrackingType.WEIGHT_AND_REPS }
             .map { it.id }.toSet()
+    }
+    val circuitRoundProgress = remember(exercises, allSets) {
+        exercises.mapNotNull { it.supersetGroupId?.takeIf { groupId -> groupId.startsWith("CIR") } }
+            .distinct()
+            .mapNotNull { groupId ->
+                val members = exercises.filter { it.supersetGroupId == groupId }
+                if (members.size < 2) return@mapNotNull null
+                val counts = members.map { member ->
+                    val workingSets = allSets.filter { it.activeExerciseId == member.id && it.setType != "WARMUP" }
+                    workingSets.size to workingSets.count { it.isCompleted }
+                }
+                val totalRounds = counts.minOfOrNull { it.first } ?: 0
+                val roundsCompleted = counts.minOfOrNull { it.second } ?: 0
+                CircuitRoundProgress(
+                    groupId = groupId,
+                    roundsCompleted = roundsCompleted.coerceAtMost(totalRounds),
+                    roundsTotal = totalRounds,
+                    exercisesCompletedThisRound = if (roundsCompleted >= totalRounds) members.size else counts.count { it.second > roundsCompleted },
+                    exerciseCount = members.size
+                )
+            }
     }
     val supersetGroups = remember(exercises) { exercises.mapNotNull { it.supersetGroupId }.distinct().sorted() }
     val nextSupersetGroupId = remember(supersetGroups) {
@@ -212,6 +241,36 @@ fun ActiveWorkoutScreen(vm: IronLogViewModel) {
                                 Spacer(Modifier.width(10.dp))
                                 Text("NEW PR! $exName — $detail", color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold)
                             }
+                        }
+                    }
+                }
+
+                // Circuit round tracker: one completed working set per member advances the round.
+                items(circuitRoundProgress, key = { it.groupId }) { circuit ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Text("Circuit ${circuit.groupId.removePrefix("CIR")}", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    if (circuit.roundsTotal == 0) "Add working sets" else if (circuit.roundsCompleted >= circuit.roundsTotal) "Complete" else "Round ${circuit.roundsCompleted + 1} / ${circuit.roundsTotal}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                "${circuit.exercisesCompletedThisRound} of ${circuit.exerciseCount} exercises completed in this round • ${circuit.roundsCompleted} full rounds completed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "Complete one working set for every exercise in the circuit to advance the round.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
