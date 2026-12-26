@@ -201,3 +201,18 @@ Changes committed after the initial audit:
 - [ ] Device-test replacement across all tracking-mode combinations and ensure historical sessions remain unchanged.
 - [ ] Routine-template substitution remains available by editing the routine's exercise list; a dedicated one-tap replacement control in the routine editor is not yet implemented.
 - [ ] Automatic circuit round progression remains unimplemented.
+
+
+## Phase 9 implementation update
+
+- Added direct exercise replacement in the routine editor. The searchable picker supports exercise name and primary/secondary muscle matches and changes only the selected routine row's exercise ID; its target sets, reps, load, rest, notes, ordering, and superset/circuit assignment remain intact.
+- Added live circuit round tracking in active workouts. For each circuit with at least two exercises, the UI derives completed rounds from the minimum number of completed non-warmup sets across all circuit members, and shows how many members have completed the current round.
+- A circuit round advances only when every member has a completed working set for that round. The tracker updates from the persisted active set records, so it survives recomposition and app restarts with the existing active-workout storage.
+
+### Phase 9 validation status
+
+- [x] Routine-template exercise replacement committed.
+- [x] Circuit round progress tracking committed without a Room schema change.
+- [ ] Confirm compilation and automated tests in CI.
+- [ ] Device-test circuit progress when exercises have unequal set counts, warmups, skipped sets, and replacement during an active circuit.
+- [ ] Guided next-exercise navigation and automatic between-round rest sequencing remain future work; the current tracker measures round completion but does not force exercise order.
