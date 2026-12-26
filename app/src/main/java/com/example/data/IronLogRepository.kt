@@ -254,6 +254,31 @@ class IronLogRepository(
         return sessionId
     }
 
+    private suspend fun previousPerformanceSummary(exerciseId: String, trackingType: String): String {
+        val latestSessionById = historyDao.getAllSessions().associateBy { it.id }
+        val previousExercise = historyDao.getAllWorkoutExercises()
+            .asSequence()
+            .filter { it.exerciseId == exerciseId }
+            .filter { latestSessionById.containsKey(it.sessionId) }
+            .maxByOrNull { latestSessionById[it.sessionId]?.finishedAtMs ?: 0L }
+            ?: return ""
+        val sets = historyDao.getSetsForWorkoutExercise(previousExercise.id)
+            .filter { it.isCompleted && it.setType != "WARMUP" }
+        if (sets.isEmpty()) return ""
+        val tracking = TrackingType.fromNameSafe(trackingType)
+        return sets.take(5).joinToString(" • ") { set ->
+            when (tracking) {
+                TrackingType.WEIGHT_AND_REPS -> "${"%.1f".format(java.util.Locale.US, set.weightKg)} kg × ${set.reps}"
+                TrackingType.REPS_ONLY, TrackingType.BODYWEIGHT -> "${set.reps} reps"
+                TrackingType.ASSISTED_BODYWEIGHT -> "Assist ${"%.1f".format(java.util.Locale.US, set.weightKg)} kg × ${set.reps}"
+                TrackingType.DURATION -> "${set.durationSeconds}s"
+                TrackingType.DISTANCE -> "${"%.0f".format(java.util.Locale.US, set.distanceMeters)} m"
+                TrackingType.WEIGHT_AND_DURATION -> "${"%.1f".format(java.util.Locale.US, set.weightKg)} kg × ${set.durationSeconds}s"
+                TrackingType.CARDIO -> "${set.durationSeconds}s / ${"%.0f".format(java.util.Locale.US, set.distanceMeters)}m"
+            }
+        }
+    }
+
     suspend fun startWorkoutFromRoutine(routine: RoutineEntity, defaultRest: Int): String {
         val sessionId = "wk_${UUID.randomUUID().toString().replace("-", "").take(14)}"
         activeDao.clearAllActive()
@@ -272,6 +297,7 @@ class IronLogRepository(
         routineExs.forEachIndexed { idx, re ->
             val ex = exerciseDao.getExerciseById(re.exerciseId) ?: return@forEachIndexed
             val aeId = "ae_${UUID.randomUUID().toString().take(10)}"
+            val previousSummary = previousPerformanceSummary(ex.id, ex.trackingType)
             activeExs.add(
                 ActiveExerciseEntity(
                     id = aeId,
@@ -293,7 +319,8 @@ class IronLogRepository(
                         setOrder = sIdx,
                         weightKg = re.targetWeightKg,
                         reps = re.targetReps.substringBefore("-").trim().toIntOrNull() ?: 10,
-                        restSeconds = re.restSeconds.takeIf { it > 0 } ?: defaultRest
+                        restSeconds = re.restSeconds.takeIf { it > 0 } ?: defaultRest,
+                        previousSummary = previousSummary
                     )
                 )
             }
@@ -314,6 +341,7 @@ class IronLogRepository(
         exerciseIds.forEachIndexed { idx, exId ->
             val ex = exerciseDao.getExerciseById(exId) ?: return@forEachIndexed
             val aeId = "ae_${UUID.randomUUID().toString().take(10)}"
+            val previousSummary = previousPerformanceSummary(ex.id, ex.trackingType)
             activeDao.upsertExercise(
                 ActiveExerciseEntity(
                     id = aeId,
@@ -331,6 +359,7 @@ class IronLogRepository(
                     id = "as_${UUID.randomUUID().toString().take(10)}",
                     activeExerciseId = aeId,
                     setOrder = 0,
+                    previousSummary = previousSummary,
                     restSeconds = defaultRest
                 )
             )
@@ -405,6 +434,7 @@ class IronLogRepository(
                 reps = prev?.reps ?: 0,
                 durationSeconds = prev?.durationSeconds ?: 0,
                 distanceMeters = prev?.distanceMeters ?: 0.0,
+                previousSummary = prev?.previousSummary ?: "",
                 restSeconds = prev?.restSeconds ?: restSeconds
             )
         )
