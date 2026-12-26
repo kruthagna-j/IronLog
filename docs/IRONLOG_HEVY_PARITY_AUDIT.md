@@ -183,3 +183,21 @@ Changes committed after the initial audit:
 - [ ] Confirm Kotlin compilation and unit tests in CI.
 - [ ] Device-test circuit assignment, previous-performance accuracy, and all tracking types.
 - [ ] Full round-based circuit execution and automated exercise substitution are not yet implemented; grouping is available, but these should not be represented as completed functionality.
+
+
+## Phase 8 implementation update
+
+- Added an in-workout **Replace Exercise** action with a searchable exercise-library picker.
+- Replacement updates the existing active exercise record in place, preserving its position, superset/circuit membership, and rest setting while changing exercise identity, equipment, and tracking mode.
+- Set rows are reset on replacement (load, reps, duration, distance, RPE/RIR, completion, PR flag, and notes) so values from one movement cannot silently carry into a different movement.
+- The replacement's previous-performance summary is loaded from its latest completed session and shown in the active workout.
+- The picker excludes the current exercise and supports searching by exercise name or primary muscle.
+
+### Phase 8 validation status
+
+- [x] Active-workout exercise substitution committed.
+- [x] Safe set reset and tracking-mode update committed.
+- [ ] Confirm Kotlin compilation and unit tests in CI.
+- [ ] Device-test replacement across all tracking-mode combinations and ensure historical sessions remain unchanged.
+- [ ] Routine-template substitution remains available by editing the routine's exercise list; a dedicated one-tap replacement control in the routine editor is not yet implemented.
+- [ ] Automatic circuit round progression remains unimplemented.
