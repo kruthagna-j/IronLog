@@ -804,7 +804,18 @@ class IronLogViewModel(
 
     fun exportBackup() {
         viewModelScope.launch {
-            val json = repo.exportBackupJson(routines.value, routineExercises.value, sessions.value, measurements.value)
+            val json = repo.exportBackupJson(
+                routines = routines.value,
+                routineExercises = routineExercises.value,
+                sessions = sessions.value,
+                workoutExercises = workoutExercises.value,
+                workoutSets = workoutSets.value,
+                personalRecords = personalRecords.value,
+                measurements = measurements.value,
+                folders = folders.value,
+                customExercises = exercises.value.filter { it.isCustom },
+                photos = photos.value
+            )
             _backupExportJson.value = json
         }
     }
