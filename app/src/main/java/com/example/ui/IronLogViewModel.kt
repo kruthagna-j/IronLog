@@ -512,9 +512,32 @@ class IronLogViewModel(
                     _livePrAlert.value = exercise.exerciseName to label
                 }
             }
-            repo.updateActiveSet(set.copy(isCompleted = nowDone, isPr = isPr))
+            val updatedSet = set.copy(isCompleted = nowDone, isPr = isPr)
+            repo.updateActiveSet(updatedSet)
             if (nowDone && prefs.value.autoStartRestTimer && set.restSeconds > 0) {
-                repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                val groupId = exercise.supersetGroupId
+                if (groupId?.startsWith("CIR") == true) {
+                    val members = activeExercises.value.filter { it.supersetGroupId == groupId }
+                    if (members.size >= 2) {
+                        val currentSets = activeSets.value
+                        val projectedSets = currentSets.map { if (it.id == updatedSet.id) updatedSet else it }
+                        val beforeCompletedByMember = members.map { member ->
+                            currentSets.count { it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted }
+                        }
+                        val afterCompletedByMember = members.map { member ->
+                            projectedSets.count { it.activeExerciseId == member.id && it.setType != "WARMUP" && it.isCompleted }
+                        }
+                        val beforeRounds = beforeCompletedByMember.minOrNull() ?: 0
+                        val afterRounds = afterCompletedByMember.minOrNull() ?: 0
+                        if (afterRounds > beforeRounds) {
+                            repo.startRestTimer(set.restSeconds, "Circuit ${groupId.removePrefix("CIR")} • Round $afterRounds")
+                        }
+                    } else {
+                        repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                    }
+                } else {
+                    repo.startRestTimer(set.restSeconds, exercise.exerciseName)
+                }
             }
         }
     }
