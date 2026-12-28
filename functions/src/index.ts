@@ -4,10 +4,10 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 
-initializeApp();
+const app = initializeApp();
+// Must match the named Firestore database configured in firebase.json.
+const db = getFirestore(app, "ai-studio-android-ironlog-3d7706eb-cbbd-4959-96dc-e40694dd9c53");
 setGlobalOptions({ region: "asia-south1", maxInstances: 10 });
-
-const db = getFirestore();
 const auth = getAuth();
 
 type CallableRequest<T> = { auth?: { uid: string } | null; data: T };
@@ -94,6 +94,47 @@ export const completeProfileSetup = onCall(
       });
     });
     return { ok: true, username };
+  },
+);
+
+/** Creates a feed post using the verified profile, never caller-supplied author identity. */
+export const createSocialPost = onCall(
+  { enforceAppCheck: true },
+  async (request) => {
+    const uid = requireUid(request);
+    const profileSnap = await db.doc(`users/${uid}`).get();
+    const profile = profileSnap.data();
+    if (!profile) throw new HttpsError("failed-precondition", "Complete your profile before posting.");
+
+    const postType = ["WORKOUT", "ROUTINE", "PR", "PROGRESS"].includes(request.data?.postType)
+      ? request.data.postType
+      : "WORKOUT";
+    const title = cleanString(request.data?.title, "Title", 120);
+    const summary = typeof request.data?.summary === "string" ? request.data.summary.trim().slice(0, 1000) : "";
+    const exerciseSummary = typeof request.data?.exerciseSummary === "string"
+      ? request.data.exerciseSummary.trim().slice(0, 2000)
+      : "";
+    const visibility = safeVisibility(request.data?.visibility);
+    const postRef = db.collection("social_posts").doc();
+    await postRef.create({
+      authorId: uid,
+      authorName: String(profile.displayName ?? "Athlete").slice(0, 80),
+      authorUsername: String(profile.username ?? "athlete").slice(0, 40),
+      postType,
+      title,
+      summary,
+      exerciseSummary,
+      totalVolumeKg: Math.max(0, Number(request.data?.totalVolumeKg) || 0),
+      durationSeconds: Math.max(0, Math.floor(Number(request.data?.durationSeconds) || 0)),
+      totalSets: Math.max(0, Math.floor(Number(request.data?.totalSets) || 0)),
+      prCount: Math.max(0, Math.floor(Number(request.data?.prCount) || 0)),
+      likesCount: 0,
+      commentsCount: 0,
+      visibility,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return { ok: true, postId: postRef.id };
   },
 );
 
