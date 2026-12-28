@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +20,8 @@ import java.util.UUID
 
 class CloudRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth = Firebase.auth,
+    private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("asia-south1")
 ) {
     private fun requireUserId(): String =
         auth.currentUser?.uid
@@ -50,29 +52,26 @@ class CloudRepository(
             val docRef = db.collection("users").document(uid)
             val snap = docRef.get().await()
             val safeName = displayName.trim().ifBlank { "Athlete" }.take(80)
-            val safeHandle = emailPrefix.lowercase().replace(Regex("[^a-z0-9_]"), "_").ifBlank { "athlete_${uid.take(4)}" }.take(32)
-            if (!snap.exists()) {
-                val profileMap = mutableMapOf<String, Any>(
-                    "userId" to uid,
-                    "displayName" to safeName,
-                    "username" to safeHandle,
-                    "bio" to "",
-                    "profileVisibility" to "PUBLIC",
-                    "workoutVisibility" to "PUBLIC",
-                    "weightUnit" to "KG",
-                    "distanceUnit" to "KM",
-                    "barbellWeightKg" to 20.0,
-                    "defaultRestSeconds" to 90L,
-                    "themeMode" to "DARK",
-                    "totalWorkouts" to 0L,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                if (!photoUrl.isNullOrBlank()) profileMap["photoUrl"] = photoUrl.take(500)
-                docRef.set(profileMap).await()
-            }
-            // Mirror non-PII public profile card
-            syncPublicProfile(uid, safeName, safeHandle, snap.getString("bio") ?: "", photoUrl ?: snap.getString("photoUrl") ?: "", snap.getString("profileVisibility") ?: "PUBLIC", (snap.getLong("totalWorkouts") ?: 0L))
+            val candidate = emailPrefix.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').take(24)
+            val validHandle = Regex("^[a-z0-9][a-z0-9_]{2,23}$")
+            val safeHandle = snap.getString("username")?.takeIf { validHandle.matches(it) }
+                ?: candidate.takeIf { validHandle.matches(it) }
+                ?: "athlete_${uid.take(8)}"
+            val payload = mutableMapOf<String, Any>(
+                "displayName" to safeName,
+                "username" to safeHandle,
+                "bio" to (snap.getString("bio") ?: ""),
+                "profileVisibility" to (snap.getString("profileVisibility") ?: "PUBLIC"),
+                "workoutVisibility" to (snap.getString("workoutVisibility") ?: "PUBLIC"),
+                "weightUnit" to (snap.getString("weightUnit") ?: "KG"),
+                "distanceUnit" to (snap.getString("distanceUnit") ?: "KM"),
+                "barbellWeightKg" to (snap.getDouble("barbellWeightKg") ?: 20.0),
+                "defaultRestSeconds" to (snap.getLong("defaultRestSeconds") ?: 90L),
+                "themeMode" to (snap.getString("themeMode") ?: "DARK"),
+                "totalWorkouts" to (snap.getLong("totalWorkouts") ?: 0L)
+            )
+            if (!photoUrl.isNullOrBlank()) payload["photoUrl"] = photoUrl.take(500)
+            functions.getHttpsCallable("completeProfileSetup").call(payload).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -100,12 +99,14 @@ class CloudRepository(
             val uid = requireUserId()
             path = "users/$uid"
             val cleanName = displayName.trim().ifBlank { "Athlete" }.take(80)
-            val cleanUser = username.trim().lowercase().replace(Regex("[^a-z0-9_.]"), "").ifBlank { "athlete" }.take(40)
+            val cleanUser = username.trim().lowercase().replace(Regex("[^a-z0-9_]"), "").take(24)
             val cleanBio = bio.trim().take(280)
             val pVis = if (profileVisibility == "PRIVATE") "PRIVATE" else "PUBLIC"
             val wVis = if (workoutVisibility == "PRIVATE") "PRIVATE" else "PUBLIC"
-
-            db.collection("users").document(uid).update(
+            require(Regex("^[a-z0-9][a-z0-9_]{2,23}$").matches(cleanUser)) {
+                "Username must be 3–24 characters using letters, numbers or underscores."
+            }
+            functions.getHttpsCallable("completeProfileSetup").call(
                 mapOf(
                     "displayName" to cleanName,
                     "username" to cleanUser,
@@ -115,14 +116,12 @@ class CloudRepository(
                     "weightUnit" to if (weightUnit == "LB") "LB" else "KG",
                     "distanceUnit" to if (distanceUnit == "MI") "MI" else "KM",
                     "barbellWeightKg" to barbellWeightKg.coerceIn(0.0, 100.0),
-                    "defaultRestSeconds" to defaultRestSeconds.coerceIn(10, 600).toLong(),
+                    "defaultRestSeconds" to defaultRestSeconds.coerceIn(10, 600),
                     "themeMode" to if (themeMode in listOf("DARK", "LIGHT", "SYSTEM")) themeMode else "DARK",
                     "totalWorkouts" to totalWorkouts.coerceAtLeast(0L),
-                    "updatedAt" to FieldValue.serverTimestamp()
+                    "photoUrl" to (auth.currentUser?.photoUrl?.toString().orEmpty())
                 )
             ).await()
-
-            syncPublicProfile(uid, cleanName, cleanUser, cleanBio, auth.currentUser?.photoUrl?.toString().orEmpty(), pVis, totalWorkouts)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -256,34 +255,22 @@ class CloudRepository(
         authorName: String,
         authorUsername: String
     ): Result<Unit> {
-        var path = "social_posts"
+        val path = "social_posts"
         return try {
-            val uid = requireUserId()
-            val postId = "post_${UUID.randomUUID().toString().replace("-", "").take(16)}"
-            val docRef = db.collection("social_posts").document(postId)
-            path = docRef.path
-            val payload = mutableMapOf<String, Any>(
-                "authorId" to uid,
-                "authorName" to authorName.trim().ifBlank { "Athlete" }.take(80),
-                "authorUsername" to authorUsername.trim().ifBlank { "athlete" }.take(40),
-                "postType" to if (postType in listOf("WORKOUT", "ROUTINE", "PR", "PROGRESS")) postType else "WORKOUT",
-                "title" to title.trim().ifBlank { "Workout Session" }.take(120),
-                "summary" to summary.trim().take(1000),
-                "exerciseSummary" to exerciseSummary.trim().take(2000),
-                "totalVolumeKg" to totalVolumeKg.coerceIn(0.0, 10_000_000.0),
-                "durationSeconds" to durationSeconds.coerceIn(0L, 86400L * 7L),
-                "totalSets" to totalSets.coerceIn(0, 2000).toLong(),
-                "prCount" to prCount.coerceIn(0, 500).toLong(),
-                "likesCount" to 0L,
-                "commentsCount" to 0L,
-                "visibility" to if (visibility == "PRIVATE") "PRIVATE" else "PUBLIC",
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            auth.currentUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }?.let {
-                payload["authorPhotoUrl"] = it.take(500)
-            }
-            docRef.set(payload).await()
+            requireUserId()
+            functions.getHttpsCallable("createSocialPost").call(
+                mapOf(
+                    "postType" to postType,
+                    "title" to title.trim().ifBlank { "Workout Session" }.take(120),
+                    "summary" to summary.trim().take(1000),
+                    "exerciseSummary" to exerciseSummary.trim().take(2000),
+                    "totalVolumeKg" to totalVolumeKg.coerceIn(0.0, 10_000_000.0),
+                    "durationSeconds" to durationSeconds.coerceIn(0L, 604800L),
+                    "totalSets" to totalSets.coerceIn(0, 2000),
+                    "prCount" to prCount.coerceIn(0, 500),
+                    "visibility" to if (visibility == "PRIVATE") "PRIVATE" else "PUBLIC"
+                )
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -294,43 +281,14 @@ class CloudRepository(
     }
 
     suspend fun toggleLike(postId: String, reaction: String = "FIRE"): Result<Boolean> {
-        var path = "social_posts/$postId/likes"
+        val path = "social_posts/$postId/likes"
         return try {
-            val uid = requireUserId()
-            val likeRef = db.collection("social_posts").document(postId).collection("likes").document(uid)
-            val postRef = db.collection("social_posts").document(postId)
-            path = likeRef.path
-            val existing = likeRef.get().await()
-            val nowLiked = !existing.exists()
-            db.runBatch { batch ->
-                if (nowLiked) {
-                    batch.set(
-                        likeRef,
-                        mapOf(
-                            "userId" to uid,
-                            "reaction" to if (reaction in listOf("FIRE", "MUSCLE", "CLAP", "LIKE")) reaction else "FIRE",
-                            "createdAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                    batch.update(
-                        postRef,
-                        mapOf(
-                            "likesCount" to FieldValue.increment(1L),
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                } else {
-                    batch.delete(likeRef)
-                    batch.update(
-                        postRef,
-                        mapOf(
-                            "likesCount" to FieldValue.increment(-1L),
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
-                }
-            }.await()
-            Result.success(nowLiked)
+            requireUserId()
+            val result = functions.getHttpsCallable("togglePostLike").call(
+                mapOf("postId" to postId, "reaction" to reaction)
+            ).await()
+            val data = result.data as? Map<*, *>
+            Result.success(data?.get("liked") as? Boolean ?: false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -359,34 +317,14 @@ class CloudRepository(
         authorName: String,
         authorUsername: String
     ): Result<Unit> {
-        var path = "social_posts/$postId/comments"
+        val path = "social_posts/$postId/comments"
         return try {
-            val uid = requireUserId()
+            requireUserId()
             val cleanText = text.trim().take(500)
             require(cleanText.isNotEmpty()) { "Comment cannot be empty" }
-            val commentId = "c_${UUID.randomUUID().toString().replace("-", "").take(14)}"
-            val commentRef = db.collection("social_posts").document(postId).collection("comments").document(commentId)
-            val postRef = db.collection("social_posts").document(postId)
-            path = commentRef.path
-            db.runBatch { batch ->
-                batch.set(
-                    commentRef,
-                    mapOf(
-                        "authorId" to uid,
-                        "authorName" to authorName.trim().ifBlank { "Athlete" }.take(80),
-                        "authorUsername" to authorUsername.trim().ifBlank { "athlete" }.take(40),
-                        "text" to cleanText,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                )
-                batch.update(
-                    postRef,
-                    mapOf(
-                        "commentsCount" to FieldValue.increment(1L),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }.await()
+            functions.getHttpsCallable("addPostComment").call(
+                mapOf("postId" to postId, "text" to cleanText)
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
