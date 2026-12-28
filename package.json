@@ -1,0 +1,11 @@
+{
+  "name": "ironlog",
+  "private": true,
+  "scripts": {
+    "test:rules": "firebase emulators:exec --project demo-no-project --config firebase.json --only firestore \"node --test firestore.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^12.0.0"
+  }
+}

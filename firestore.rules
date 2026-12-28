@@ -227,6 +227,12 @@ service cloud.firestore {
       }
     }
 
+    // Username reservations are created and released only by trusted server transactions.
+    match /usernames/{username} {
+      allow get: if isSignedIn() && username.matches('^[a-z0-9_]{3,24}$');
+      allow list, create, update, delete: if false;
+    }
+
     // --- Public Athlete Directory (No PII) ---
     match /public_profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (resource.data.visibility == 'PUBLIC' || isOwner(userId));
@@ -244,68 +250,40 @@ service cloud.firestore {
 
     // --- Social Feed Posts ---
     match /social_posts/{postId} {
-      allow get: if isSignedIn() && isValidId(postId) && (existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid);
-      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
-      allow create: if isSignedIn() && isValidId(postId) &&
-        incoming().authorId == request.auth.uid &&
-        incoming().likesCount == 0 &&
-        incoming().commentsCount == 0 &&
-        incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'postType', 'title', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly([
-          'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
-          'postType', 'title', 'summary', 'exerciseSummary',
-          'totalVolumeKg', 'durationSeconds', 'totalSets', 'prCount',
-          'likesCount', 'commentsCount', 'visibility', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidSocialPost(incoming());
-      allow update: if isSignedIn() && isValidId(postId) && isValidSocialPost(incoming()) &&
-        incoming().authorId == existing().authorId &&
-        incoming().createdAt == existing().createdAt && (
-          // Action 1: Author edits post content/visibility
-          (existing().authorId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'visibility', 'updatedAt'])) ||
-          // Action 2: Any signed-in viewer increments/decrements likesCount by 1 on a PUBLIC post
-          (existing().visibility == 'PUBLIC' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
-            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
-          // Action 3: Any signed-in viewer increments commentsCount by 1 on a PUBLIC post
-          (existing().visibility == 'PUBLIC' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
-            incoming().commentsCount == existing().commentsCount + 1)
-        );
-      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(postId) &&
+        (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
+
+      // Posts are created through createSocialPost so author identity comes from the user profile.
+      allow create: if false;
+      allow update: if isOwner(resource.data.authorId) && isValidId(postId) &&
+        isValidSocialPost(request.resource.data) &&
+        request.resource.data.authorId == resource.data.authorId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'summary', 'visibility', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(postId) && resource.data.authorId == request.auth.uid;
 
       match /likes/{likerId} {
-        allow get: if isSignedIn() && isValidId(likerId) && (
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
-        );
-        allow list: if isSignedIn() && (
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
-        );
-        allow create: if isOwner(likerId) && isValidId(likerId) &&
-          incoming().keys().hasAll(['userId', 'reaction', 'createdAt']) &&
-          incoming().keys().hasOnly(['userId', 'reaction', 'createdAt']) &&
-          isValidPostLike(incoming());
-        allow delete: if isOwner(likerId) && isValidId(likerId);
+        allow get: if isSignedIn() && isValidId(likerId) &&
+          (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+           get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
+        allow list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+           get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
+        allow create, update, delete: if false;
       }
 
       match /comments/{commentId} {
-        allow get: if isSignedIn() && isValidId(commentId) && (
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
-        );
-        allow list: if isSignedIn() && (
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
-          get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid
-        );
-        allow create: if isSignedIn() && isValidId(commentId) &&
-          incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'text', 'createdAt']) &&
-          incoming().keys().hasOnly(['authorId', 'authorName', 'authorUsername', 'text', 'createdAt']) &&
-          isValidPostComment(incoming());
-        allow delete: if isSignedIn() && isValidId(commentId) && existing().authorId == request.auth.uid;
+        allow get: if isSignedIn() && isValidId(commentId) &&
+          (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+           get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
+        allow list: if isSignedIn() &&
+          (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
+           get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
+        allow create, update, delete: if false;
       }
     }
+
   }
 }
