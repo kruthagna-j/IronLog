@@ -192,8 +192,10 @@ test("public feed allows filtered query, blocks unfiltered query, supports likes
   const aliceDb = testEnv.authenticatedContext("alice").firestore();
   const bobDb = testEnv.authenticatedContext("bob").firestore();
 
-  await assertSucceeds(
-    setDoc(doc(aliceDb, "social_posts", "post_pub"), {
+  // Seed server-created posts with rules disabled; clients must not forge author identity.
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, "social_posts", "post_pub"), {
       authorId: "alice",
       authorName: "Alice",
       authorUsername: "alice",
@@ -210,10 +212,8 @@ test("public feed allows filtered query, blocks unfiltered query, supports likes
       visibility: "PUBLIC",
       createdAt: pastTs(),
       updatedAt: pastTs(),
-    })
-  );
-  await assertSucceeds(
-    setDoc(doc(aliceDb, "social_posts", "post_priv"), {
+    });
+    await setDoc(doc(adminDb, "social_posts", "post_priv"), {
       authorId: "alice",
       authorName: "Alice",
       authorUsername: "alice",
@@ -224,8 +224,21 @@ test("public feed allows filtered query, blocks unfiltered query, supports likes
       visibility: "PRIVATE",
       createdAt: pastTs(),
       updatedAt: pastTs(),
-    })
-  );
+    });
+  });
+
+  await assertFails(setDoc(doc(aliceDb, "social_posts", "forged_post"), {
+    authorId: "alice",
+    authorName: "Impersonated Name",
+    authorUsername: "fake_handle",
+    postType: "WORKOUT",
+    title: "Forged post",
+    likesCount: 0,
+    commentsCount: 0,
+    visibility: "PUBLIC",
+    createdAt: pastTs(),
+    updatedAt: pastTs(),
+  }));
 
   // Unfiltered query must fail for Bob
   await assertFails(getDocs(collection(bobDb, "social_posts")));
