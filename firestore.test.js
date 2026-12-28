@@ -239,49 +239,37 @@ test("public feed allows filtered query, blocks unfiltered query, supports likes
   // Bob cannot read Alice's PRIVATE post directly
   await assertFails(getDoc(doc(bobDb, "social_posts", "post_priv")));
 
-  // Bob can like public post via atomic batch (matches CloudRepository.toggleLike)
-  const likeBatch = writeBatch(bobDb);
-  likeBatch.set(doc(bobDb, "social_posts", "post_pub", "likes", "bob"), {
+  // Social mutations must go through callable Functions so counters cannot be forged.
+  const forgedLike = writeBatch(bobDb);
+  forgedLike.set(doc(bobDb, "social_posts", "post_pub", "likes", "bob"), {
     userId: "bob",
     reaction: "FIRE",
     createdAt: serverTimestamp(),
   });
-  likeBatch.update(doc(bobDb, "social_posts", "post_pub"), {
+  forgedLike.update(doc(bobDb, "social_posts", "post_pub"), {
     likesCount: increment(1),
     updatedAt: serverTimestamp(),
   });
-  await assertSucceeds(likeBatch.commit());
+  await assertFails(forgedLike.commit());
 
-  // Bob cannot cheat likesCount by +5 or edit title
-  await assertFails(updateDoc(doc(bobDb, "social_posts", "post_pub"), { likesCount: increment(5), updatedAt: serverTimestamp() }));
-  await assertFails(updateDoc(doc(bobDb, "social_posts", "post_pub"), { title: "Hijacked", updatedAt: serverTimestamp() }));
-
-  // Bob can unlike via batch
-  const unlikeBatch = writeBatch(bobDb);
-  unlikeBatch.delete(doc(bobDb, "social_posts", "post_pub", "likes", "bob"));
-  unlikeBatch.update(doc(bobDb, "social_posts", "post_pub"), {
-    likesCount: increment(-1),
+  await assertFails(updateDoc(doc(bobDb, "social_posts", "post_pub"), {
+    likesCount: increment(1),
     updatedAt: serverTimestamp(),
-  });
-  await assertSucceeds(unlikeBatch.commit());
+  }));
 
-  // Cannot drop likesCount below 0
-  await assertFails(updateDoc(doc(bobDb, "social_posts", "post_pub"), { likesCount: -1, updatedAt: serverTimestamp() }));
-
-  // Bob can add a comment + increment commentsCount via atomic batch
-  const commentBatch = writeBatch(bobDb);
-  commentBatch.set(doc(bobDb, "social_posts", "post_pub", "comments", "c_1"), {
+  const forgedComment = writeBatch(bobDb);
+  forgedComment.set(doc(bobDb, "social_posts", "post_pub", "comments", "c_1"), {
     authorId: "bob",
     authorName: "Bob",
     authorUsername: "bob",
     text: "Massive squat!",
     createdAt: serverTimestamp(),
   });
-  commentBatch.update(doc(bobDb, "social_posts", "post_pub"), {
+  forgedComment.update(doc(bobDb, "social_posts", "post_pub"), {
     commentsCount: increment(1),
     updatedAt: serverTimestamp(),
   });
-  await assertSucceeds(commentBatch.commit());
+  await assertFails(forgedComment.commit());
 
   // Bob cannot delete Alice's post
   await assertFails(deleteDoc(doc(bobDb, "social_posts", "post_pub")));
