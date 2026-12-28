@@ -1,0 +1,10 @@
+"use client";
+import { useMemo,useState } from "react";
+import { Search, SlidersHorizontal, Dumbbell } from "lucide-react";
+import { EXERCISES } from "@/lib/exercises";
+export default function ExercisesPage(){
+ const [query,setQuery]=useState("");const [muscle,setMuscle]=useState("All muscles");const [equipment,setEquipment]=useState("All equipment");
+ const muscles=["All muscles",...Array.from(new Set(EXERCISES.map(e=>e.muscle)))];const equipments=["All equipment",...Array.from(new Set(EXERCISES.map(e=>e.equipment)))];
+ const list=useMemo(()=>EXERCISES.filter(e=>(e.name.toLowerCase().includes(query.toLowerCase())||e.muscle.toLowerCase().includes(query.toLowerCase()))&&(muscle==="All muscles"||e.muscle===muscle)&&(equipment==="All equipment"||e.equipment===equipment)),[query,muscle,equipment]);
+ return <div className="page-stack"><div className="page-heading"><div><div className="eyebrow">LIBRARY</div><h1>Exercise library</h1><p>Browse movements by muscle group and equipment.</p></div><span className="count-pill">{list.length} exercises</span></div><section className="panel"><div className="filter-row"><div className="search-wrap"><Search size={17}/><input placeholder="Search exercises…" value={query} onChange={e=>setQuery(e.target.value)}/></div><select value={muscle} onChange={e=>setMuscle(e.target.value)}>{muscles.map(m=><option key={m}>{m}</option>)}</select><select value={equipment} onChange={e=>setEquipment(e.target.value)}>{equipments.map(m=><option key={m}>{m}</option>)}</select></div><div className="exercise-grid">{list.map(ex=><div className="library-exercise" key={ex.id}><div className="library-exercise-icon"><Dumbbell size={19}/></div><div><b>{ex.name}</b><small>{ex.muscle} · {ex.equipment}</small><span>{ex.category}</span></div></div>)}</div>{!list.length&&<div className="empty-inline">No exercises match those filters.</div>}</section></div>;
+}
