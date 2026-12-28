@@ -250,18 +250,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
       // Post creation is server-mediated so author identity and counters are trusted.
       allow create: if false;
-      /*allow create: if isSignedIn() && isValidId(postId) &&
-        incoming().authorId == request.auth.uid &&
-        incoming().likesCount == 0 &&
-        incoming().commentsCount == 0 &&
-        incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'postType', 'title', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly([
-          'authorId', 'authorName', 'authorUsername', 'authorPhotoUrl',
-          'postType', 'title', 'summary', 'exerciseSummary',
-          'totalVolumeKg', 'durationSeconds', 'totalSets', 'prCount',
-          'likesCount', 'commentsCount', 'visibility', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidSocialPost(incoming());*/
+
       // Clients may edit only their own post content. Aggregate counters are server-owned.
       allow update: if isOwner(existing().authorId) && isValidId(postId) &&
         isValidSocialPost(incoming()) &&
