@@ -75,11 +75,23 @@ export const completeProfileSetup = onCall(
         bio,
         profileVisibility: safeVisibility(request.data?.profileVisibility),
         workoutVisibility: safeVisibility(request.data?.workoutVisibility),
-        weightUnit: request.data?.weightUnit === "LB" ? "LB" : "KG",
-        distanceUnit: request.data?.distanceUnit === "MI" ? "MI" : "KM",
-        defaultRestSeconds: 90,
-        themeMode: "SYSTEM",
-        totalWorkouts: profileSnap.data()?.totalWorkouts ?? 0,
+        photoUrl: typeof request.data?.photoUrl === "string"
+          ? request.data.photoUrl.trim().slice(0, 500)
+          : (profileSnap.data()?.photoUrl ?? ""),
+        weightUnit: request.data?.weightUnit === "LB" ? "LB" : (profileSnap.data()?.weightUnit ?? "KG"),
+        distanceUnit: request.data?.distanceUnit === "MI" ? "MI" : (profileSnap.data()?.distanceUnit ?? "KM"),
+        barbellWeightKg: Number.isFinite(Number(request.data?.barbellWeightKg))
+          ? Math.min(100, Math.max(0, Number(request.data.barbellWeightKg)))
+          : (profileSnap.data()?.barbellWeightKg ?? 20),
+        defaultRestSeconds: Number.isFinite(Number(request.data?.defaultRestSeconds))
+          ? Math.min(600, Math.max(10, Math.floor(Number(request.data.defaultRestSeconds))))
+          : (profileSnap.data()?.defaultRestSeconds ?? 90),
+        themeMode: ["DARK", "LIGHT", "SYSTEM"].includes(request.data?.themeMode)
+          ? request.data.themeMode
+          : (profileSnap.data()?.themeMode ?? "SYSTEM"),
+        totalWorkouts: Number.isFinite(Number(request.data?.totalWorkouts))
+          ? Math.max(0, Math.floor(Number(request.data.totalWorkouts)))
+          : (profileSnap.data()?.totalWorkouts ?? 0),
         createdAt: profileSnap.exists ? profileSnap.data()?.createdAt : now,
         updatedAt: now,
       }, { merge: true });
@@ -88,6 +100,9 @@ export const completeProfileSetup = onCall(
         displayName,
         username,
         bio,
+        ...(typeof request.data?.photoUrl === "string" && request.data.photoUrl.trim()
+          ? { photoUrl: request.data.photoUrl.trim().slice(0, 500) }
+          : (profileSnap.data()?.photoUrl ? { photoUrl: profileSnap.data()?.photoUrl } : {})),
         visibility: safeVisibility(request.data?.profileVisibility),
         totalWorkouts: profileSnap.data()?.totalWorkouts ?? 0,
         updatedAt: now,
