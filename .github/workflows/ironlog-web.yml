@@ -1,15 +1,11 @@
 name: IronLog Web CI
 on:
+  workflow_dispatch:
   push:
-    branches:
-      - website/nextjs-foundation
-    paths:
-      - "web/**"
-      - ".github/workflows/ironlog-web.yml"
+    branches: [website/nextjs-foundation]
+    paths: ["web/**", ".github/workflows/ironlog-web.yml"]
   pull_request:
-    paths:
-      - "web/**"
-      - ".github/workflows/ironlog-web.yml"
+    paths: ["web/**", ".github/workflows/ironlog-web.yml"]
 jobs:
   build:
     runs-on: ubuntu-latest
