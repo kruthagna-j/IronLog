@@ -229,7 +229,11 @@ service cloud.firestore {
 
     // Username reservations are created and released only by trusted server transactions.
     match /usernames/{username} {
-      allow get: if isSignedIn() && username.matches('^[a-z0-9_]{3,24}
+      allow get: if isSignedIn() && username.matches('^[a-z0-9_]{3,24}$');
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Public Athlete Directory (No PII) ---
     match /public_profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (resource.data.visibility == 'PUBLIC' || isOwner(userId));
       allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.userId == request.auth.uid);
@@ -251,7 +255,7 @@ service cloud.firestore {
       allow list: if isSignedIn() &&
         (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid);
 
-      // Posts are created through createSocialPost so author identity is read from the user's profile.
+      // Posts are created through createSocialPost so author identity comes from the user profile.
       allow create: if false;
       allow update: if isOwner(resource.data.authorId) && isValidId(postId) &&
         isValidSocialPost(request.resource.data) &&
@@ -267,7 +271,6 @@ service cloud.firestore {
         allow list: if isSignedIn() &&
           (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
            get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
-        // Like writes and counters are server-owned.
         allow create, update, delete: if false;
       }
 
@@ -278,7 +281,6 @@ service cloud.firestore {
         allow list: if isSignedIn() &&
           (get(/databases/$(database)/documents/social_posts/$(postId)).data.visibility == 'PUBLIC' ||
            get(/databases/$(database)/documents/social_posts/$(postId)).data.authorId == request.auth.uid);
-        // Comment writes and counters are server-owned.
         allow create, update, delete: if false;
       }
     }
