@@ -63,12 +63,10 @@ export const completeProfileSetup = onCall(
         throw new HttpsError("already-exists", "That username is already taken.");
       }
       const oldUsername = profileSnap.data()?.username as string | undefined;
+      const oldRef = oldUsername && oldUsername !== username ? db.doc(`usernames/${oldUsername}`) : null;
+      const oldSnap = oldRef ? await tx.get(oldRef) : null;
       const now = FieldValue.serverTimestamp();
-      if (oldUsername && oldUsername !== username) {
-        const oldRef = db.doc(`usernames/${oldUsername}`);
-        const oldSnap = await tx.get(oldRef);
-        if (oldSnap.data()?.uid === uid) tx.delete(oldRef);
-      }
+      if (oldRef && oldSnap?.data()?.uid === uid) tx.delete(oldRef);
       tx.set(usernameRef, { uid, username, createdAt: now });
       tx.set(profileRef, {
         userId: uid,
