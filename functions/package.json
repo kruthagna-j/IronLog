@@ -1,0 +1,20 @@
+{
+  "name": "ironlog-cloud-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "emulate": "npm run build && firebase emulators:start --only auth,firestore,functions",
+    "deploy": "npm run build && firebase deploy --only functions,firestore:rules",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test ../firestore.test.js\""
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^6.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
